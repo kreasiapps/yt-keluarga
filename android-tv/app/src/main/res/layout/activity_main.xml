@@ -47,6 +47,19 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/manageButton"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginEnd="14dp"
+            android:background="@drawable/button_background"
+            android:focusable="true"
+            android:minWidth="170dp"
+            android:text="Atur Channel"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
+
+        <Button
             android:id="@+id/refreshButton"
             android:layout_width="wrap_content"
             android:layout_height="52dp"

@@ -33,6 +33,12 @@
         </activity>
 
         <activity
+            android:name=".ManageChannelsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
             android:name=".PlayerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|navigation"
             android:exported="false"

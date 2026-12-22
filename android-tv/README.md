@@ -1,10 +1,10 @@
-# YT Keluarga TV v0.2
+# YT Keluarga TV v0.3
 
 Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 (`https://yt.budijoi.biz.id`). Dibuat untuk Smart TV Android RAM kecil
 (uji target: Hisense Android 11, RAM 1 GB).
 
-## Fitur v0.2
+## Fitur v0.3
 
 - Beranda native (Kotlin + RecyclerView), bukan WebView: baris horizontal
   per channel untuk 11 channel bawaan (Riko The Series, Tayo Bus Kecil,
@@ -24,6 +24,7 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
   - Menu: buka video di aplikasi YouTube TV (fallback)
   - Video selesai: panel Berikutnya muncul dengan hitung mundur 5 detik,
     tombol Putar sekarang / Batalkan, lalu lanjut otomatis
+- Tombol **Atur Channel** untuk tambah/hapus/reset channel langsung di TV.
 - Tombol **Segarkan** di header (atau tombol Menu di beranda) untuk memuat
   ulang katalog. Keadaan error punya tombol **Coba Lagi**.
 - Tanpa iklan, tanpa login, tanpa analytics. Permission hanya `INTERNET`.
@@ -32,7 +33,7 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 
 ### Lewat USB
 
-1. Salin `yt-keluarga-tv-v0.2.apk` ke flashdisk.
+1. Salin `yt-keluarga-tv-v0.3.apk` ke flashdisk.
 2. Colokkan ke TV, buka aplikasi File Manager di TV.
 3. Pilih file APK, izinkan "install dari sumber tidak dikenal" bila diminta,
    lalu Install.
@@ -44,7 +45,7 @@ Aktifkan Developer Options + USB/Wireless debugging di TV, lalu:
 
 ```bash
 adb connect <IP-TV>:5555
-adb install -r yt-keluarga-tv-v0.2.apk
+adb install -r yt-keluarga-tv-v0.3.apk
 ```
 
 ## Build dari source
@@ -61,14 +62,15 @@ export ANDROID_HOME=/path/ke/android-sdk
 Atau pakai script `build-apk.sh` yang memakai toolchain lokal
 `~/workspace/android-toolchain` bila tersedia.
 
-Catatan: APK v0.2 adalah build debug (ditandatangani kunci debug) agar mudah
+Catatan: APK v0.3 adalah build debug (ditandatangani kunci debug) agar mudah
 di-sideload. Untuk rilis publik berikutnya, buat keystore rilis sendiri dan
 jangan pernah commit keystore/password ke repo.
 
-## Batasan v0.2
+## Batasan v0.3
 
-- Channel masih 11 bawaan; belum ada pencarian dan Atur Channel di TV
-  (atur channel tetap lewat web).
+- Belum ada pencarian di TV. Atur Channel tersedia di APK: tambah lewat
+  @handle/tautan/channel ID (rule blokir channel musik berlaku), hapus,
+  dan reset ke 11 channel bawaan.
 - Lanjut Menonton belum menyimpan posisi/progress, hanya daftar terakhir.
 - Kualitas video mengikuti player YouTube; belum ada pilihan kualitas manual.
 - Tanpa profil dan favorit, sama seperti web.

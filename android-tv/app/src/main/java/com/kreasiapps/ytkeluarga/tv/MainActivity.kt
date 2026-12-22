@@ -59,6 +59,9 @@ class MainActivity : Activity() {
         rowsRecycler.setHasFixedSize(true)
 
         refreshButton.setOnClickListener { loadCatalog(force = true) }
+        findViewById<Button>(R.id.manageButton).setOnClickListener {
+            startActivity(Intent(this, ManageChannelsActivity::class.java))
+        }
         retryButton.setOnClickListener { loadCatalog(force = true) }
 
         // Tampilkan cache dulu supaya buka berikutnya cepat, lalu segarkan.
@@ -76,6 +79,8 @@ class MainActivity : Activity() {
         hideSystemUi()
         // Riwayat mungkin berubah setelah kembali dari player.
         if (hasCatalog) refreshHistoryRow()
+        // Daftar channel mungkin berubah di Atur Channel.
+        if (hasCatalog) loadCatalog(force = true)
     }
 
     override fun onDestroy() {
@@ -122,7 +127,7 @@ class MainActivity : Activity() {
 
     private fun showCatalog(json: String, fromCache: Boolean) {
         val rows = try {
-            CatalogParser.parse(json)
+            CatalogParser.parse(json, ChannelStore.load(this))
         } catch (_: Exception) {
             emptyList()
         }

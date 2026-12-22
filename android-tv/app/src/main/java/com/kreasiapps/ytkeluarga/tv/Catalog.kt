@@ -96,6 +96,44 @@ object CatalogParser {
     }
 }
 
+object ChannelStore {
+    private const val PREFS = "yt_keluarga_tv"
+    private const val KEY = "channels"
+
+    fun load(context: Context): List<Channel> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, null) ?: return Channels.DEFAULT
+        return try {
+            val arr = JSONArray(raw)
+            val list = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("id")
+                if (id.isBlank()) null else Channel(
+                    id,
+                    o.optString("name").ifBlank { id },
+                    o.optString("handle").ifBlank { id }
+                )
+            }
+            if (list.isEmpty()) Channels.DEFAULT else list
+        } catch (_: Exception) {
+            Channels.DEFAULT
+        }
+    }
+
+    fun save(context: Context, channels: List<Channel>) {
+        val arr = JSONArray()
+        channels.forEach { ch ->
+            arr.put(JSONObject().apply {
+                put("id", ch.id); put("name", ch.name); put("handle", ch.handle)
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, arr.toString()).apply()
+        // Katalog cache lama tidak sesuai daftar baru.
+        try { File(context.filesDir, "catalog-cache.json").delete() } catch (_: Exception) {}
+    }
+}
+
 class CatalogRepository(private val context: Context) {
     private val cacheFile: File get() = File(context.filesDir, "catalog-cache.json")
 
@@ -109,7 +147,7 @@ class CatalogRepository(private val context: Context) {
 
     /** Panggil dari background thread. */
     fun fetchJson(): String {
-        val query = Channels.DEFAULT.joinToString("&") {
+        val query = ChannelStore.load(context).joinToString("&") {
             "channelId=" + URLEncoder.encode(it.id, "UTF-8")
         }
         val conn = URL("$API_BASE?$query").openConnection() as HttpURLConnection
@@ -119,7 +157,7 @@ class CatalogRepository(private val context: Context) {
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Accept-Encoding", "gzip")
-            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.2 (Android TV)")
+            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.3 (Android TV)")
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
             val raw = if (conn.contentEncoding?.contains("gzip", true) == true) {
