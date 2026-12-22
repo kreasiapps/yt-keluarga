@@ -1,0 +1,19 @@
+{
+  "background_color": "#12101f",
+  "description": "Video terbaru dari channel pilihan keluarga dalam satu beranda.",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "lang": "id",
+  "name": "YT Keluarga",
+  "scope": "/",
+  "short_name": "YT Keluarga",
+  "start_url": "/",
+  "theme_color": "#12101f"
+}

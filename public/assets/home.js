@@ -1,0 +1,831 @@
+const PALETTE = ['#ff6b5e', '#ffc94d', '#43d9a3', '#55b7ff', '#9b7bff', '#ff7ab6', '#7ee081', '#ffb35c'];
+const PROFILES = {
+  keluarga: { label: 'Keluarga', initial: 'K', greeting: 'Mau nonton apa hari ini?', subtitle: 'Video terbaru dari channel pilihan keluarga, tersusun rapi tanpa Shorts yang nyelonong.' },
+  anak: { label: 'Anak', initial: 'A', greeting: 'Pilih tontonan seru hari ini', subtitle: 'Kartun, lagu, dan cerita favorit dari channel yang sudah dipilih orang tua.' },
+  dewasa: { label: 'Dewasa', initial: 'D', greeting: 'Video terbaru untukmu', subtitle: 'Pantau unggahan terbaru dari semua channel pilihan dalam satu beranda.' }
+};
+
+const heroEl = document.getElementById('hero');
+const contentEl = document.getElementById('content');
+const chipsEl = document.getElementById('chips');
+const searchInput = document.getElementById('searchInput');
+const searchWrap = document.getElementById('searchWrap');
+const refreshBtn = document.getElementById('refreshBtn');
+const statusBanner = document.getElementById('statusBanner');
+const statusText = document.getElementById('statusText');
+const catalogSummary = document.getElementById('catalogSummary');
+const modalOverlay = document.getElementById('modalOverlay');
+const modalTitle = document.getElementById('modalTitle');
+const modalChannel = document.getElementById('modalChannel');
+const modalClose = document.getElementById('modalClose');
+const playerFrame = document.getElementById('playerFrame');
+const nextListEl = document.getElementById('nextList');
+const nextBtn = document.getElementById('nextBtn');
+const modalFavoriteBtn = document.getElementById('modalFavorite');
+const openYoutubeLink = document.getElementById('openYoutube');
+const autoplayToggle = document.getElementById('autoplayToggle');
+
+let channels = [];
+let allChannels = [];
+let videos = [];
+let activeFilter = 'all';
+let query = '';
+let visibleAll = 24;
+let isLoading = false;
+let refreshTimer = null;
+let pendingRefresh = false;
+let currentVideo = null;
+let nextQueue = [];
+let ytPlayer = null;
+let progressTimer = null;
+let lastFocusedElement = null;
+let loadSequence = 0;
+let favoriteCache = [];
+let historyCache = [];
+let profile = localStorage.getItem('yt_profile') || 'keluarga';
+if (!PROFILES[profile]) profile = 'keluarga';
+
+function profileKey(name) { return `yt_${name}_${profile}`; }
+function loadJSON(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || 'null');
+    return value ?? fallback;
+  } catch { return fallback; }
+}
+function saveJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+function getFavorites() {
+  const value = loadJSON(profileKey('favorites'), []);
+  return Array.isArray(value) ? value.filter(v => v && v.videoId) : [];
+}
+function getHistory() {
+  const value = loadJSON(profileKey('history'), []);
+  return Array.isArray(value) ? value.filter(v => v && v.videoId) : [];
+}
+function refreshLocalCaches() {
+  favoriteCache = getFavorites();
+  historyCache = getHistory();
+}
+function isFavorite(videoId) { return favoriteCache.some(v => v.videoId === videoId); }
+function historyEntry(videoId) { return historyCache.find(v => v.videoId === videoId); }
+function activeChannelIds() { return new Set(channels.map(c => c.channelId)); }
+
+function escapeHtml(text) {
+  const d = document.createElement('div');
+  d.textContent = text ?? '';
+  return d.innerHTML;
+}
+function escapeAttr(text) { return escapeHtml(text).replace(/"/g, '&quot;'); }
+function initials(name) {
+  return String(name || '?').trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase() || '?';
+}
+function channelColor(channelId) {
+  const index = allChannels.findIndex(c => c.channelId === channelId);
+  if (index >= 0) return PALETTE[index % PALETTE.length];
+  let hash = 0;
+  for (const ch of String(channelId || '')) hash = ((hash << 5) - hash + ch.charCodeAt(0)) | 0;
+  return PALETTE[Math.abs(hash) % PALETTE.length];
+}
+function publishedTime(video) {
+  const time = Date.parse(video?.published || '');
+  return Number.isFinite(time) ? time : 0;
+}
+function fmtDate(video) {
+  if (video?.publishedText) return video.publishedText;
+  const time = publishedTime(video);
+  if (!time) return '';
+  const diff = (Date.now() - time) / 1000;
+  if (diff < -60) return '';
+  if (diff < 60) return 'baru saja';
+  if (diff < 3600) return `${Math.floor(diff / 60)} menit lalu`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
+  if (diff < 172800) return 'kemarin';
+  if (diff < 2592000) return `${Math.floor(diff / 86400)} hari lalu`;
+  return new Date(time).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function metaLine(video) {
+  return [video.views, fmtDate(video)].filter(Boolean).join(' • ');
+}
+function sortedVideos(list = videos) {
+  return [...list].sort((a, b) => publishedTime(b) - publishedTime(a));
+}
+function videoSnapshot(video) {
+  return {
+    videoId: video.videoId,
+    title: video.title,
+    thumbnail: video.thumbnail,
+    channelId: video.channelId,
+    channelName: video.channelName,
+    channelAvatar: video.channelAvatar || '',
+    duration: video.duration || '',
+    views: video.views || '',
+    published: video.published || '',
+    publishedText: video.publishedText || '',
+    link: video.link || `https://www.youtube.com/watch?v=${video.videoId}`
+  };
+}
+function findVideo(videoId) {
+  return videos.find(v => v.videoId === videoId)
+    || favoriteCache.find(v => v.videoId === videoId)
+    || historyCache.find(v => v.videoId === videoId)
+    || null;
+}
+function showStatus(message) {
+  statusText.textContent = message;
+  statusBanner.classList.add('show');
+}
+function hideStatus() { statusBanner.classList.remove('show'); }
+document.getElementById('statusDismiss').addEventListener('click', hideStatus);
+
+function channelAvatarHtml(video) {
+  const color = channelColor(video.channelId);
+  if (video.channelAvatar) {
+    return `<span class="channel-avatar" style="--channel-color:${color}"><img src="${escapeAttr(video.channelAvatar)}" alt="" loading="lazy"></span>`;
+  }
+  return `<span class="channel-avatar" style="--channel-color:${color}" aria-hidden="true">${escapeHtml(initials(video.channelName))}</span>`;
+}
+function cardHtml(video) {
+  const color = channelColor(video.channelId);
+  const favorite = isFavorite(video.videoId);
+  const history = historyEntry(video.videoId);
+  const progress = history?.durationSeconds > 0
+    ? Math.min(100, Math.max(0, (history.progressSeconds || 0) / history.durationSeconds * 100))
+    : 0;
+  const meta = metaLine(video);
+  return `
+    <article class="video-card" style="--channel-color:${color}">
+      <button class="card-main" type="button" data-open-video="${escapeAttr(video.videoId)}" aria-label="Putar ${escapeAttr(video.title)}">
+        <span class="thumbnail">
+          ${video.thumbnail
+            ? `<img class="card-img" src="${escapeAttr(video.thumbnail)}" alt="" loading="lazy">`
+            : '<span class="placeholder-img" aria-hidden="true">▶</span>'}
+          <span class="play-overlay" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+          </span>
+          ${video.duration ? `<span class="duration-badge">${escapeHtml(video.duration)}</span>` : ''}
+          ${progress > 0 && progress < 98 ? `<span class="progress-track"><span class="progress-fill" style="width:${progress}%"></span></span>` : ''}
+        </span>
+        <span class="card-info">
+          <span class="channel-row">${channelAvatarHtml(video)}<span class="channel-name">${escapeHtml(video.channelName || 'Channel')}</span></span>
+          <span class="card-title">${escapeHtml(video.title)}</span>
+          ${meta ? `<span class="card-meta">${escapeHtml(meta)}</span>` : ''}
+        </span>
+      </button>
+      <button class="favorite-btn ${favorite ? 'active' : ''}" type="button" data-favorite="${escapeAttr(video.videoId)}" aria-pressed="${favorite}" aria-label="${favorite ? 'Hapus dari favorit' : 'Simpan ke favorit'}: ${escapeAttr(video.title)}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 20.5S4 15.7 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.8-8 10.6-8 10.6Z"></path></svg>
+      </button>
+    </article>`;
+}
+function sectionHtml({ kicker, title, description = '', body, seeAll = '' }) {
+  return `
+    <section class="section">
+      <div class="section-head">
+        <div>
+          ${kicker ? `<div class="section-kicker">${escapeHtml(kicker)}</div>` : ''}
+          <h2>${escapeHtml(title)}</h2>
+          ${description ? `<p class="section-desc">${escapeHtml(description)}</p>` : ''}
+        </div>
+        ${seeAll ? `<button class="see-all" type="button" data-see-all="${escapeAttr(seeAll)}">Lihat semua →</button>` : ''}
+      </div>
+      ${body}
+    </section>`;
+}
+function renderChips() {
+  const chips = [
+    { id: 'all', label: 'Semua' },
+    { id: 'latest', label: 'Terbaru' },
+    { id: 'favorites', label: 'Favorit' },
+    ...channels.map(c => ({ id: c.channelId, label: c.name || c.channelId, color: channelColor(c.channelId) }))
+  ];
+  chipsEl.innerHTML = chips.map(chip => `
+    <button class="chip ${activeFilter === chip.id ? 'active' : ''}" type="button" data-filter="${escapeAttr(chip.id)}" aria-pressed="${activeFilter === chip.id}">
+      ${chip.color ? `<span class="chip-dot" style="--chip-color:${chip.color}"></span>` : ''}
+      ${escapeHtml(chip.label)}
+    </button>`).join('');
+}
+function renderHero() {
+  if (!videos.length || query || activeFilter !== 'all') {
+    heroEl.innerHTML = '';
+    return;
+  }
+  const featured = sortedVideos()[0];
+  const p = PROFILES[profile];
+  const meta = [featured.channelName, metaLine(featured), featured.duration].filter(Boolean).join(' • ');
+  heroEl.innerHTML = `
+    <div class="hero">
+      ${featured.thumbnail ? `<img class="hero-bg" src="${escapeAttr(featured.thumbnail)}" alt="">` : ''}
+      <div class="hero-content">
+        <span class="eyebrow">★ Pilihan hari ini</span>
+        <h1>${escapeHtml(p.greeting)}</h1>
+        <p class="hero-subtitle">${escapeHtml(p.subtitle)}</p>
+        <div class="hero-video">
+          <div class="hero-video-label">Video unggulan</div>
+          <h2>${escapeHtml(featured.title)}</h2>
+          <div class="hero-meta">${escapeHtml(meta)}</div>
+          <div class="hero-actions">
+            <button class="btn btn-primary play-btn" type="button" data-open-video="${escapeAttr(featured.videoId)}">▶ Putar sekarang</button>
+            <button class="btn" type="button" data-favorite="${escapeAttr(featured.videoId)}" aria-pressed="${isFavorite(featured.videoId)}">${isFavorite(featured.videoId) ? '♥ Tersimpan' : '♡ Simpan favorit'}</button>
+          </div>
+          <div class="hero-stats">
+            <span class="stat-pill"><strong>${videos.length}</strong> video</span>
+            <span class="stat-pill"><strong>${channels.length}</strong> channel aktif</span>
+            <span class="stat-pill">Profil <strong>${escapeHtml(p.label)}</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+function filteredVideos() {
+  let list = videos;
+  if (activeFilter === 'favorites') {
+    const activeIds = activeChannelIds();
+    const visibleFavorites = favoriteCache.filter(v => activeIds.has(v.channelId));
+    const favoriteIds = new Set(visibleFavorites.map(v => v.videoId));
+    const catalogFavorites = videos.filter(v => favoriteIds.has(v.videoId));
+    const missingSnapshots = visibleFavorites.filter(v => !videos.some(item => item.videoId === v.videoId));
+    list = [...catalogFavorites, ...missingSnapshots];
+  } else if (activeFilter === 'latest') {
+    list = sortedVideos();
+  } else if (activeFilter !== 'all') {
+    list = videos.filter(v => v.channelId === activeFilter);
+  }
+  if (query) {
+    const q = query.toLocaleLowerCase('id-ID');
+    const source = activeFilter === 'all' ? videos : list;
+    list = source.filter(v => `${v.title} ${v.channelName}`.toLocaleLowerCase('id-ID').includes(q));
+  }
+  return list;
+}
+function emptyHtml(title, description, action = '') {
+  return `<div class="empty"><div class="empty-icon" aria-hidden="true">▶</div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(description)}</p>${action}</div>`;
+}
+function renderResults() {
+  const list = filteredVideos();
+  let title = 'Hasil pencarian';
+  let description = `${list.length} video ditemukan.`;
+  if (!query && activeFilter === 'latest') {
+    title = 'Terbaru dari semua channel';
+    description = 'Diurutkan dari unggahan paling baru yang berhasil dibaca.';
+  } else if (!query && activeFilter === 'favorites') {
+    title = `Favorit profil ${PROFILES[profile].label}`;
+    description = 'Video yang kamu simpan dengan tombol hati.';
+  } else if (!query && activeFilter !== 'all') {
+    const channel = channels.find(c => c.channelId === activeFilter);
+    title = channel?.name || 'Video channel';
+    description = `${list.length} video dari channel ini.`;
+  } else if (query) {
+    description = `${list.length} hasil untuk “${query}”.`;
+  }
+  if (!list.length) {
+    contentEl.innerHTML = emptyHtml(
+      activeFilter === 'favorites' && !query ? 'Belum ada favorit' : 'Tidak ada video yang cocok',
+      activeFilter === 'favorites' && !query
+        ? 'Tekan tombol hati pada kartu video untuk menyimpannya di sini.'
+        : 'Coba kata kunci lain atau bersihkan filter yang aktif.',
+      '<button class="btn btn-primary" type="button" data-clear-filters>Bersihkan filter</button>'
+    );
+    return;
+  }
+  contentEl.innerHTML = sectionHtml({
+    kicker: query ? 'Pencarian' : 'Katalog',
+    title,
+    description,
+    body: `<div class="video-grid">${list.map(cardHtml).join('')}</div>`
+  });
+}
+function renderHome() {
+  const latest = sortedVideos().slice(0, 12);
+  const activeIds = activeChannelIds();
+  const history = historyCache
+    .filter(v => activeIds.has(v.channelId) && !v.completed && (v.progressSeconds || 0) > 5)
+    .slice(0, 10);
+  let html = '';
+
+  if (history.length) {
+    html += sectionHtml({
+      kicker: 'Riwayat profil ini',
+      title: 'Lanjut menonton',
+      description: 'Posisi terakhir tersimpan di browser ini.',
+      body: `<div class="rail">${history.map(cardHtml).join('')}</div>`
+    });
+  }
+
+  html += sectionHtml({
+    kicker: 'Baru masuk',
+    title: 'Terbaru dari semua channel',
+    description: 'Campuran unggahan terbaru, bukan blok panjang per channel.',
+    seeAll: 'latest',
+    body: `<div class="video-grid">${latest.map(cardHtml).join('')}</div>`
+  });
+
+  for (const channel of channels) {
+    const channelVideos = videos.filter(v => v.channelId === channel.channelId).slice(0, 10);
+    if (!channelVideos.length) continue;
+    html += sectionHtml({
+      kicker: 'Channel pilihan',
+      title: channel.name || channel.channelId,
+      description: `${videos.filter(v => v.channelId === channel.channelId).length} video tersedia.`,
+      seeAll: channel.channelId,
+      body: `<div class="rail">${channelVideos.map(cardHtml).join('')}</div>`
+    });
+  }
+
+  const all = sortedVideos();
+  html += sectionHtml({
+    kicker: 'Jelajahi',
+    title: 'Semua video',
+    description: `Menampilkan ${Math.min(visibleAll, all.length)} dari ${all.length} video.`,
+    body: `<div class="video-grid">${all.slice(0, visibleAll).map(cardHtml).join('')}</div>
+      ${visibleAll < all.length ? '<div class="load-more-wrap"><button class="btn" type="button" data-load-more>Tampilkan lebih banyak</button></div>' : ''}`
+  });
+
+  contentEl.innerHTML = html;
+}
+function render() {
+  refreshLocalCaches();
+  const active = document.activeElement;
+  const focusSelector = active?.dataset?.filter
+    ? `[data-filter="${CSS.escape(active.dataset.filter)}"]`
+    : active?.dataset?.favorite
+      ? `[data-favorite="${CSS.escape(active.dataset.favorite)}"]`
+      : active?.dataset?.openVideo
+        ? `[data-open-video="${CSS.escape(active.dataset.openVideo)}"]`
+        : active?.hasAttribute?.('data-load-more')
+          ? '[data-load-more]'
+          : '';
+  renderChips();
+  renderHero();
+  catalogSummary.textContent = videos.length ? `${videos.length} video dari ${channels.length} channel aktif` : '';
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.classList.toggle('active',
+      (btn.dataset.nav === 'home' && activeFilter === 'all' && !query) ||
+      (btn.dataset.nav === 'favorites' && activeFilter === 'favorites'));
+  });
+  if (!channels.length) {
+    contentEl.innerHTML = emptyHtml(
+      'Belum ada channel aktif',
+      'Tambahkan channel di menu Atur Channel untuk mulai menonton.',
+      '<a href="/manage" class="btn btn-primary">Atur Channel</a>'
+    );
+    return;
+  }
+  if (!videos.length && !isLoading) {
+    contentEl.innerHTML = emptyHtml(
+      'Tidak ada video',
+      'Channel-channel yang terdaftar belum memiliki video yang bisa ditampilkan.',
+      '<button class="btn btn-primary" type="button" data-retry>Coba muat lagi</button>'
+    );
+    return;
+  }
+  if (query || activeFilter !== 'all') renderResults();
+  else renderHome();
+  if (focusSelector && !modalOverlay.classList.contains('open')) {
+    document.querySelector(focusSelector)?.focus({ preventScroll: true });
+  }
+}
+function renderSkeleton() {
+  heroEl.innerHTML = '';
+  contentEl.innerHTML = `
+    <div class="loading-box">
+      <h2>Memuat video…</h2>
+      <p>Mengambil unggahan terbaru dari channel pilihanmu.</p>
+    </div>
+    <div class="skeleton-grid" aria-hidden="true">
+      ${Array.from({ length: 8 }, () => '<div class="skeleton"><div class="skeleton-thumb shimmer"></div><div class="skeleton-lines"><div class="skeleton-line shimmer"></div><div class="skeleton-line short shimmer"></div></div></div>').join('')}
+    </div>`;
+}
+function normalizeVideos(rawVideos) {
+  const channelMap = new Map(channels.map(c => [c.channelId, c]));
+  const seen = new Set();
+  return (rawVideos || [])
+    .filter(v => v && v.videoId && !seen.has(v.videoId) && seen.add(v.videoId))
+    .map(v => ({
+      ...v,
+      title: v.title || 'Video tanpa judul',
+      thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg`,
+      channelName: channelMap.get(v.channelId)?.name || v.channelName || v.channelId || 'Channel'
+    }));
+}
+function channelsSignature() {
+  return channels.map(c => c.channelId).join('|');
+}
+function readCatalogCache() {
+  const cache = loadJSON('yt_catalog_cache', null);
+  if (!cache || cache.signature !== channelsSignature() || !Array.isArray(cache.videos)) return null;
+  return cache;
+}
+async function loadAllVideos({ keepVisible = false } = {}) {
+  const storedChannels = loadJSON('yt_channels', []);
+  allChannels = Array.isArray(storedChannels) ? storedChannels.filter(c => c && c.channelId) : [];
+  channels = allChannels.filter(c => c.enabled !== false);
+  renderChips();
+
+  if (!channels.length) {
+    videos = [];
+    isLoading = false;
+    render();
+    return;
+  }
+
+  const cache = readCatalogCache();
+  if (cache && !videos.length) {
+    videos = normalizeVideos(cache.videos);
+    render();
+    showStatus('Menampilkan katalog tersimpan sambil memperbarui video terbaru…');
+  } else if (!keepVisible && !videos.length) {
+    renderSkeleton();
+  }
+
+  const sequence = ++loadSequence;
+  isLoading = true;
+  refreshBtn.classList.add('loading');
+  refreshBtn.disabled = true;
+  try {
+    const params = channels.map(c => 'channelId=' + encodeURIComponent(c.channelId)).join('&');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    let res;
+    try {
+      res = await fetch('/api/videos?' + params, {
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (sequence !== loadSequence) return;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok && !(data.videos || []).length) {
+      throw new Error(data.error || 'Gagal memuat katalog video.');
+    }
+    videos = normalizeVideos(data.videos || []);
+    saveJSON('yt_catalog_cache', {
+      signature: channelsSignature(),
+      savedAt: new Date().toISOString(),
+      videos: videos.map(videoSnapshot)
+    });
+    if (Array.isArray(data.errors) && data.errors.length) {
+      showStatus(`Sebagian channel belum bisa dimuat (${data.errors.length} dari ${channels.length}). Video dari channel lain tetap ditampilkan.`);
+    } else {
+      hideStatus();
+    }
+  } catch (err) {
+    if (sequence !== loadSequence) return;
+    if (err.name === 'AbortError') err = new Error('Server terlalu lama merespons.');
+    if (videos.length) {
+      showStatus(`Pembaruan gagal: ${err.message}. Katalog terakhir yang berhasil dimuat tetap ditampilkan.`);
+    } else {
+      heroEl.innerHTML = '';
+      contentEl.innerHTML = emptyHtml(
+        'Katalog belum bisa dimuat',
+        err.message || 'Terjadi kesalahan saat mengambil video.',
+        '<button class="btn btn-primary" type="button" data-retry>Coba lagi</button>'
+      );
+      return;
+    }
+  } finally {
+    if (sequence === loadSequence) {
+      isLoading = false;
+      refreshBtn.classList.remove('loading');
+      refreshBtn.disabled = false;
+    }
+  }
+  if (sequence !== loadSequence) return;
+  render();
+}
+function startRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    if (modalOverlay.classList.contains('open')) {
+      pendingRefresh = true;
+      return;
+    }
+    loadAllVideos({ keepVisible: true });
+  }, 30 * 60 * 1000);
+}
+
+function toggleFavorite(videoId) {
+  const video = findVideo(videoId);
+  if (!video) return;
+  const favorites = getFavorites();
+  const exists = favorites.some(v => v.videoId === videoId);
+  const next = exists
+    ? favorites.filter(v => v.videoId !== videoId)
+    : [videoSnapshot(video), ...favorites];
+  saveJSON(profileKey('favorites'), next);
+  refreshLocalCaches();
+  render();
+  updateModalFavorite();
+}
+function saveHistory(video, progressSeconds = null, durationSeconds = null, completed = false) {
+  const history = getHistory();
+  const previous = history.find(v => v.videoId === video.videoId) || {};
+  const entry = {
+    ...videoSnapshot(video),
+    progressSeconds: progressSeconds ?? previous.progressSeconds ?? 0,
+    durationSeconds: durationSeconds ?? previous.durationSeconds ?? 0,
+    completed: Boolean(completed),
+    lastWatched: new Date().toISOString()
+  };
+  saveJSON(profileKey('history'), [entry, ...history.filter(v => v.videoId !== video.videoId)].slice(0, 40));
+  refreshLocalCaches();
+}
+function buildNextQueue(video) {
+  const sameChannel = sortedVideos(videos.filter(v => v.channelId === video.channelId && v.videoId !== video.videoId));
+  const others = sortedVideos(videos.filter(v => v.channelId !== video.channelId && v.videoId !== video.videoId));
+  const seen = new Set();
+  return [...sameChannel, ...others].filter(v => !seen.has(v.videoId) && seen.add(v.videoId)).slice(0, 12);
+}
+function renderNextList() {
+  nextListEl.innerHTML = nextQueue.length ? nextQueue.map(video => `
+    <button class="next-item" type="button" data-next-video="${escapeAttr(video.videoId)}">
+      <span class="next-thumb">
+        ${video.thumbnail ? `<img class="card-img" src="${escapeAttr(video.thumbnail)}" alt="" loading="lazy">` : ''}
+        ${video.duration ? `<span class="duration-badge">${escapeHtml(video.duration)}</span>` : ''}
+      </span>
+      <span>
+        <span class="next-title">${escapeHtml(video.title)}</span>
+        <span class="next-meta">${escapeHtml([video.channelName, metaLine(video)].filter(Boolean).join(' • '))}</span>
+      </span>
+    </button>`).join('')
+    : '<p>Tidak ada video berikutnya.</p>';
+  nextBtn.disabled = !nextQueue.length;
+}
+function updateModalFavorite() {
+  if (!currentVideo) return;
+  const favorite = isFavorite(currentVideo.videoId);
+  modalFavoriteBtn.textContent = favorite ? '♥ Tersimpan' : '♡ Favorit';
+  modalFavoriteBtn.setAttribute('aria-pressed', String(favorite));
+}
+function loadYouTubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (window.__ytApiPromise) return window.__ytApiPromise;
+  window.__ytApiPromise = new Promise(resolve => {
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof previous === 'function') previous();
+      resolve(window.YT);
+    };
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.onerror = () => { delete window.__ytApiPromise; resolve(null); };
+    document.head.appendChild(script);
+    setTimeout(() => {
+      if (!window.YT) delete window.__ytApiPromise;
+      resolve(window.YT || null);
+    }, 3500);
+  });
+  return window.__ytApiPromise;
+}
+function stopProgressTracking() {
+  if (progressTimer) clearInterval(progressTimer);
+  progressTimer = null;
+}
+function captureProgress(completed = false) {
+  if (!currentVideo || !ytPlayer?.getCurrentTime) return;
+  try {
+    const current = Number(ytPlayer.getCurrentTime()) || 0;
+    const duration = Number(ytPlayer.getDuration?.()) || historyEntry(currentVideo.videoId)?.durationSeconds || 0;
+    const isCompleted = completed || (duration > 0 && current >= duration - 2);
+    saveHistory(currentVideo, isCompleted ? duration : current, duration, isCompleted);
+  } catch {}
+}
+function startProgressTracking() {
+  stopProgressTracking();
+  progressTimer = setInterval(() => captureProgress(false), 5000);
+}
+async function attachYouTubePlayer(videoId) {
+  const YT = await loadYouTubeApi();
+  if (!YT?.Player || currentVideo?.videoId !== videoId) return;
+  const iframe = document.getElementById('modalPlayer');
+  if (!iframe) return;
+  try {
+    ytPlayer = new YT.Player(iframe, {
+      events: {
+        onReady: () => startProgressTracking(),
+        onStateChange: event => {
+          if (event.data === YT.PlayerState.ENDED) {
+            captureProgress(true);
+            render();
+            if (autoplayToggle.checked && nextQueue.length) openPlayer(nextQueue[0], { fromAutoplay: true });
+          } else if (event.data === YT.PlayerState.PLAYING) {
+            startProgressTracking();
+          } else if (event.data === YT.PlayerState.PAUSED) {
+            captureProgress(false);
+          }
+        }
+      }
+    });
+  } catch {
+    ytPlayer = null;
+  }
+}
+function openPlayer(video, options = {}) {
+  if (!video) return;
+  if (!modalOverlay.classList.contains('open')) lastFocusedElement = document.activeElement;
+  captureProgress(false);
+  stopProgressTracking();
+  currentVideo = video;
+  nextQueue = buildNextQueue(video);
+  modalTitle.textContent = video.title;
+  modalChannel.innerHTML = `${channelAvatarHtml(video)}<span>${escapeHtml(video.channelName || 'Channel')}</span>${metaLine(video) ? `<span>• ${escapeHtml(metaLine(video))}</span>` : ''}`;
+  openYoutubeLink.href = video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
+  updateModalFavorite();
+  renderNextList();
+
+  const history = historyEntry(video.videoId);
+  const resume = history && !history.completed && history.progressSeconds > 10
+    && (!history.durationSeconds || history.progressSeconds < history.durationSeconds - 10)
+    ? Math.floor(history.progressSeconds)
+    : 0;
+  saveHistory(video, resume || history?.progressSeconds || 0, history?.durationSeconds || 0, false);
+
+  const params = new URLSearchParams({
+    autoplay: '1',
+    enablejsapi: '1',
+    rel: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    origin: location.origin
+  });
+  if (resume) params.set('start', String(resume));
+  playerFrame.innerHTML = `<iframe id="modalPlayer" title="${escapeAttr(video.title)}" src="https://www.youtube.com/embed/${encodeURIComponent(video.videoId)}?${params}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  ytPlayer = null;
+  modalOverlay.hidden = false;
+  modalOverlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  modalOverlay.scrollTop = 0;
+  attachYouTubePlayer(video.videoId);
+  if (!options.fromAutoplay) modalClose.focus({ preventScroll: true });
+}
+function closePlayer() {
+  captureProgress(false);
+  stopProgressTracking();
+  modalOverlay.classList.remove('open');
+  modalOverlay.hidden = true;
+  playerFrame.innerHTML = '';
+  ytPlayer = null;
+  currentVideo = null;
+  document.body.style.overflow = '';
+  render();
+  if (pendingRefresh) {
+    pendingRefresh = false;
+    loadAllVideos({ keepVisible: true });
+  }
+  if (lastFocusedElement?.focus) lastFocusedElement.focus({ preventScroll: true });
+}
+
+function setFilter(filter) {
+  activeFilter = filter;
+  visibleAll = 24;
+  render();
+  document.querySelector('.filter-bar')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+}
+function clearFilters() {
+  query = '';
+  searchInput.value = '';
+  searchWrap.classList.remove('has-query');
+  activeFilter = 'all';
+  visibleAll = 24;
+  render();
+  window.scrollTo({ top: 0, behavior: scrollBehavior() });
+}
+function scrollBehavior() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+function updateProfileUI() {
+  const p = PROFILES[profile];
+  document.getElementById('profileAvatar').textContent = p.initial;
+  document.getElementById('profileName').textContent = p.label;
+  document.querySelectorAll('[data-profile]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.profile === profile);
+  });
+}
+
+chipsEl.addEventListener('click', event => {
+  const chip = event.target.closest('[data-filter]');
+  if (chip) setFilter(chip.dataset.filter);
+});
+let searchTimer = null;
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    query = searchInput.value.trim();
+    searchWrap.classList.toggle('has-query', Boolean(query));
+    render();
+  }, 160);
+});
+document.getElementById('clearSearch').addEventListener('click', () => {
+  query = '';
+  searchInput.value = '';
+  searchWrap.classList.remove('has-query');
+  render();
+  searchInput.focus();
+});
+refreshBtn.addEventListener('click', () => loadAllVideos({ keepVisible: true }));
+document.addEventListener('click', event => {
+  const favoriteBtn = event.target.closest('[data-favorite]');
+  if (favoriteBtn) {
+    event.preventDefault();
+    toggleFavorite(favoriteBtn.dataset.favorite);
+    return;
+  }
+  const openBtn = event.target.closest('[data-open-video]');
+  if (openBtn) {
+    openPlayer(findVideo(openBtn.dataset.openVideo));
+    return;
+  }
+  const seeAllBtn = event.target.closest('[data-see-all]');
+  if (seeAllBtn) {
+    setFilter(seeAllBtn.dataset.seeAll);
+    return;
+  }
+  if (event.target.closest('[data-load-more]')) {
+    visibleAll += 24;
+    render();
+    return;
+  }
+  if (event.target.closest('[data-clear-filters]')) {
+    clearFilters();
+    return;
+  }
+  if (event.target.closest('[data-retry]')) {
+    loadAllVideos();
+  }
+});
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.classList.contains('card-img')) {
+    img.outerHTML = '<span class="placeholder-img" aria-hidden="true">▶</span>';
+  }
+}, true);
+document.querySelectorAll('[data-profile]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    profile = btn.dataset.profile;
+    localStorage.setItem('yt_profile', profile);
+    document.getElementById('profileMenu').removeAttribute('open');
+    updateProfileUI();
+    render();
+  });
+});
+document.querySelectorAll('[data-nav]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.nav === 'home') clearFilters();
+    if (btn.dataset.nav === 'favorites') setFilter('favorites');
+    if (btn.dataset.nav === 'search') {
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
+      setTimeout(() => searchInput.focus(), 250);
+    }
+  });
+});
+modalClose.addEventListener('click', closePlayer);
+modalOverlay.addEventListener('click', event => {
+  if (event.target === modalOverlay) closePlayer();
+});
+document.addEventListener('keydown', event => {
+  if (!modalOverlay.classList.contains('open')) return;
+  if (event.key === 'Escape') {
+    closePlayer();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const focusable = [...modalOverlay.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), iframe')]
+    .filter(el => el.offsetParent !== null || el === document.activeElement);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+nextBtn.addEventListener('click', () => {
+  if (nextQueue.length) openPlayer(nextQueue[0]);
+});
+nextListEl.addEventListener('click', event => {
+  const item = event.target.closest('[data-next-video]');
+  if (item) openPlayer(findVideo(item.dataset.nextVideo));
+});
+modalFavoriteBtn.addEventListener('click', () => {
+  if (currentVideo) toggleFavorite(currentVideo.videoId);
+});
+autoplayToggle.checked = localStorage.getItem('yt_autoplay_next') !== '0';
+autoplayToggle.addEventListener('change', () => {
+  localStorage.setItem('yt_autoplay_next', autoplayToggle.checked ? '1' : '0');
+});
+window.addEventListener('beforeunload', () => captureProgress(false));
+
+updateProfileUI();
+loadAllVideos();
+startRefresh();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  });
+}

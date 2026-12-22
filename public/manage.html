@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Atur channel yang tampil di YT Keluarga.">
+<meta name="theme-color" content="#12101f">
+<title>Atur Channel — YT Keluarga</title>
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/manage.css">
+</head>
+<body>
+<header class="header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="YT Keluarga, beranda">
+      <span class="brand-icon"><img src="/icon.svg" alt=""></span>
+      <span class="brand-text"><strong>YT Keluarga</strong><span>YTRSS • Video pilihan</span></span>
+    </a>
+    <a href="/" class="btn">← Kembali</a>
+  </div>
+</header>
+
+<main class="container">
+  <section class="page-head">
+    <span class="eyebrow">Area orang tua</span>
+    <h1>Atur Channel</h1>
+    <p>Pilih channel yang boleh tampil di beranda. Channel bisa dimatikan sementara tanpa dihapus, jadi daftar favorit keluarga tetap aman.</p>
+    <div class="stats" id="stats" aria-label="Ringkasan channel"></div>
+  </section>
+
+  <section class="card" aria-labelledby="addChannelTitle">
+    <h2 id="addChannelTitle">Tambah Channel</h2>
+    <p class="card-desc">Gunakan @handle, tautan channel YouTube, atau channel ID.</p>
+    <div class="input-row">
+      <label class="sr-only" for="channelInput" style="position:absolute;left:-9999px">Handle atau tautan channel YouTube</label>
+      <input type="text" id="channelInput" placeholder="@namaChannel atau link YouTube" autocomplete="off" autofocus>
+      <button class="btn btn-primary" id="addBtn" type="button">Tambah Channel</button>
+    </div>
+    <p class="hint">Contoh: @GadgetIn, youtube.com/@GadgetIn, atau https://youtube.com/channel/UC...</p>
+    <div class="message error" id="errorMsg" role="alert"></div>
+    <div class="message success" id="successMsg" role="status"></div>
+  </section>
+
+  <div class="list-head">
+    <div>
+      <h2>Channel Terdaftar</h2>
+      <p>Urutan ini menentukan warna dan urutan rail channel di beranda.</p>
+    </div>
+  </div>
+  <div id="channelList"></div>
+
+  <div class="note">
+    Daftar channel dipakai bersama oleh profil Keluarga, Anak, dan Dewasa. Favorit serta riwayat menonton tersimpan terpisah untuk tiap profil di browser ini.
+  </div>
+</main>
+
+<script src="/assets/manage.js"></script>
+</body>
+</html>

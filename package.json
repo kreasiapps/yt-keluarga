@@ -1,0 +1,15 @@
+{
+  "devDependencies": {
+    "wrangler": "^4.0.0",
+    "jsdom": "^31.3.0"
+  },
+  "name": "yt-keluarga",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler pages deploy public --project-name yt-keluarga",
+    "dev": "wrangler pages dev public",
+    "test": "node tests/backend.test.mjs && node tests/ui.test.cjs && node --check public/assets/home.js && node --check public/assets/manage.js && node --check public/service-worker.js"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

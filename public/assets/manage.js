@@ -1,0 +1,184 @@
+const PALETTE = ['#ff6b5e', '#ffc94d', '#43d9a3', '#55b7ff', '#9b7bff', '#ff7ab6', '#7ee081', '#ffb35c'];
+const channelInput = document.getElementById('channelInput');
+const addBtn = document.getElementById('addBtn');
+const channelList = document.getElementById('channelList');
+const errorMsg = document.getElementById('errorMsg');
+const successMsg = document.getElementById('successMsg');
+const statsEl = document.getElementById('stats');
+
+function getChannels() {
+  try {
+    const channels = JSON.parse(localStorage.getItem('yt_channels') || '[]');
+    return Array.isArray(channels) ? channels.filter(c => c && c.channelId) : [];
+  } catch { return []; }
+}
+function saveChannels(channels) {
+  localStorage.setItem('yt_channels', JSON.stringify(channels));
+  localStorage.removeItem('yt_catalog_cache');
+  renderChannels();
+}
+function showError(message) {
+  errorMsg.textContent = message;
+  errorMsg.classList.add('show');
+  successMsg.classList.remove('show');
+}
+function showSuccess(message) {
+  successMsg.textContent = message;
+  successMsg.classList.add('show');
+  errorMsg.classList.remove('show');
+}
+function clearMessages() {
+  errorMsg.classList.remove('show');
+  successMsg.classList.remove('show');
+}
+function escapeHtml(text) {
+  const d = document.createElement('div');
+  d.textContent = text ?? '';
+  return d.innerHTML;
+}
+function escapeAttr(text) { return escapeHtml(text).replace(/"/g, '&quot;'); }
+function initials(name) {
+  return String(name || '?').trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase() || '?';
+}
+function parseInput(input) {
+  input = input.trim();
+  const channelMatch = input.match(/(?:https?:\/\/)?(?:www\.)?youtube\.com\/channel\/(UC[\w-]+)/i);
+  if (channelMatch) return { type: 'channelId', value: channelMatch[1] };
+  const handleUrlMatch = input.match(/(?:https?:\/\/)?(?:www\.)?youtube\.com\/(@[\w.-]+)/i);
+  if (handleUrlMatch) return { type: 'handle', value: handleUrlMatch[1] };
+  if (/^UC[\w-]{22,}$/.test(input)) return { type: 'channelId', value: input };
+  if (/^@[\w.-]+$/.test(input)) return { type: 'handle', value: input };
+  return null;
+}
+function renderStats(channels) {
+  const active = channels.filter(c => c.enabled !== false).length;
+  const inactive = channels.length - active;
+  statsEl.innerHTML = `
+    <span class="stat"><strong>${channels.length}</strong> terdaftar</span>
+    <span class="stat"><strong>${active}</strong> aktif</span>
+    <span class="stat"><strong>${inactive}</strong> dimatikan</span>`;
+}
+function renderChannels() {
+  const channels = getChannels();
+  renderStats(channels);
+  if (!channels.length) {
+    channelList.innerHTML = `
+      <div class="empty-state">
+        <h3>Belum ada channel</h3>
+        <p>Tambahkan channel YouTube di atas untuk mulai membangun beranda keluarga.</p>
+      </div>`;
+    return;
+  }
+  channelList.innerHTML = `<ul class="channel-list">${channels.map((channel, index) => {
+    const active = channel.enabled !== false;
+    const color = PALETTE[index % PALETTE.length];
+    const name = channel.name || channel.channelId;
+    return `
+      <li class="channel-item ${active ? '' : 'inactive'}" style="--channel-color:${color}">
+        <span class="channel-avatar" aria-hidden="true">${escapeHtml(initials(name))}</span>
+        <span class="channel-info">
+          <span class="channel-name">${escapeHtml(name)}</span>
+          <span class="channel-handle">${escapeHtml(channel.handle || channel.channelId)}</span>
+          <span class="channel-state ${active ? 'active' : 'inactive'}">${active ? 'Aktif di beranda' : 'Dimatikan sementara'}</span>
+        </span>
+        <span class="channel-actions">
+          <label class="toggle-control">
+            <span class="toggle-label">${active ? 'Aktif' : 'Mati'}</span>
+            <span class="switch">
+              <input type="checkbox" data-toggle="${index}" ${active ? 'checked' : ''} aria-label="${active ? 'Matikan' : 'Aktifkan'} channel ${escapeAttr(name)}">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <button class="remove-btn" type="button" data-remove="${index}" aria-label="Hapus channel ${escapeAttr(name)}" title="Hapus channel">×</button>
+        </span>
+      </li>`;
+  }).join('')}</ul>`;
+}
+async function addChannel() {
+  const input = channelInput.value.trim();
+  clearMessages();
+  if (!input) {
+    showError('Isi @handle atau tautan channel terlebih dahulu.');
+    channelInput.focus();
+    return;
+  }
+  const parsed = parseInput(input);
+  if (!parsed) {
+    showError('Format tidak valid. Gunakan @namaChannel, tautan channel, atau channel ID.');
+    return;
+  }
+
+  addBtn.disabled = true;
+  addBtn.textContent = 'Menambahkan…';
+  try {
+    let channelId;
+    let name;
+    let handle;
+    if (parsed.type === 'handle') {
+      handle = parsed.value;
+      const res = await fetch('/api/resolve?handle=' + encodeURIComponent(handle), {
+        headers: { 'Accept': 'application/json' }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error || !data.channelId) throw new Error(data.error || 'Channel tidak ditemukan.');
+      channelId = data.channelId;
+      name = data.name || handle.replace('@', '');
+    } else {
+      channelId = parsed.value;
+      handle = channelId;
+      name = channelId;
+    }
+
+    const channels = getChannels();
+    if (channels.some(c => c.channelId === channelId)) {
+      showError('Channel sudah terdaftar.');
+      return;
+    }
+    channels.push({ channelId, name, handle, enabled: true });
+    saveChannels(channels);
+    channelInput.value = '';
+    showSuccess(`Channel ${name} berhasil ditambahkan dan langsung aktif di beranda.`);
+  } catch (err) {
+    showError(err.message || 'Gagal menambahkan channel.');
+  } finally {
+    addBtn.disabled = false;
+    addBtn.textContent = 'Tambah Channel';
+  }
+}
+
+channelList.addEventListener('change', event => {
+  const toggle = event.target.closest('[data-toggle]');
+  if (!toggle) return;
+  const channels = getChannels();
+  const index = Number(toggle.dataset.toggle);
+  if (!channels[index]) return;
+  channels[index].enabled = toggle.checked;
+  saveChannels(channels);
+  showSuccess(toggle.checked
+    ? `Channel ${channels[index].name || channels[index].channelId} diaktifkan kembali.`
+    : `Channel ${channels[index].name || channels[index].channelId} dimatikan sementara.`);
+});
+channelList.addEventListener('click', event => {
+  const removeBtn = event.target.closest('[data-remove]');
+  if (!removeBtn) return;
+  const channels = getChannels();
+  const index = Number(removeBtn.dataset.remove);
+  const channel = channels[index];
+  if (!channel) return;
+  const name = channel.name || channel.channelId;
+  if (!confirm(`Hapus channel ${name} dari daftar?`)) return;
+  channels.splice(index, 1);
+  saveChannels(channels);
+  showSuccess(`Channel ${name} dihapus.`);
+});
+addBtn.addEventListener('click', addChannel);
+channelInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') addChannel();
+});
+renderChannels();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  });
+}

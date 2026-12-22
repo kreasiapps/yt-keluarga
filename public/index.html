@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="YT Keluarga — video terbaru dari channel pilihan keluarga dalam satu beranda.">
+<meta name="theme-color" content="#12101f">
+<title>YT Keluarga — YTRSS</title>
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/home.css">
+</head>
+<body>
+<header class="header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="YT Keluarga, beranda">
+      <span class="brand-icon"><img src="/icon.svg" alt=""></span>
+      <span class="brand-text"><strong>YT Keluarga</strong><span>YTRSS • Video pilihan</span></span>
+    </a>
+
+    <div class="search-wrap" id="searchWrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
+      <label class="sr-only" for="searchInput">Cari video atau channel</label>
+      <input class="search-input" id="searchInput" type="search" placeholder="Cari video atau channel…" autocomplete="off">
+      <button class="clear-search" id="clearSearch" type="button" aria-label="Bersihkan pencarian">×</button>
+    </div>
+
+    <div class="header-actions">
+      <details class="profile-menu" id="profileMenu">
+        <summary aria-label="Pilih profil tampilan">
+          <span class="profile-avatar" id="profileAvatar">K</span>
+          <span id="profileName">Keluarga</span>
+        </summary>
+        <div class="profile-options" role="menu" aria-label="Profil tampilan">
+          <p>Favorit dan riwayat tersimpan terpisah untuk tiap profil. Daftar channel tetap sama.</p>
+          <button class="profile-option" type="button" data-profile="keluarga">Keluarga</button>
+          <button class="profile-option" type="button" data-profile="anak">Anak</button>
+          <button class="profile-option" type="button" data-profile="dewasa">Dewasa</button>
+        </div>
+      </details>
+      <a href="/manage" class="btn btn-quiet" aria-label="Atur Channel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+        <span class="manage-label">Atur Channel</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <div class="status-banner" id="statusBanner" role="status">
+    <span id="statusText"></span>
+    <button type="button" id="statusDismiss">Tutup</button>
+  </div>
+
+  <section id="hero" aria-label="Video pilihan"></section>
+
+  <div class="filter-bar" aria-label="Filter video">
+    <div class="filter-inner">
+      <div class="chips" id="chips"></div>
+      <button class="btn btn-quiet refresh-btn" id="refreshBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v5h-5"></path></svg>
+        <span class="refresh-label">Segarkan</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="content"></div>
+
+  <footer class="footer">
+    <span>YT Keluarga memakai katalog channel yang kamu atur sendiri. Favorit dan riwayat hanya tersimpan di browser ini.</span>
+    <span id="catalogSummary"></span>
+  </footer>
+</main>
+
+<nav class="bottom-nav" aria-label="Navigasi utama">
+  <button type="button" data-nav="home" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg>
+    Beranda
+  </button>
+  <button type="button" data-nav="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
+    Cari
+  </button>
+  <button type="button" data-nav="favorites">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 20.5S4 15.7 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.8-8 10.6-8 10.6Z"></path></svg>
+    Favorit
+  </button>
+  <a href="/manage">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+    Atur
+  </a>
+</nav>
+
+<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-heading">
+        <div class="modal-channel" id="modalChannel"></div>
+        <h2 id="modalTitle"></h2>
+      </div>
+      <button class="modal-close" id="modalClose" type="button" aria-label="Tutup player">×</button>
+    </div>
+    <div class="modal-layout">
+      <div class="player-column">
+        <div class="player-frame" id="playerFrame"></div>
+        <div class="player-actions">
+          <button class="btn btn-primary" id="nextBtn" type="button">Video berikutnya</button>
+          <button class="btn" id="modalFavorite" type="button" aria-pressed="false">♡ Favorit</button>
+          <a class="btn btn-quiet" id="openYoutube" href="#" target="_blank" rel="noopener">Buka di YouTube</a>
+          <label class="autoplay-control">
+            Putar berikutnya otomatis
+            <span class="switch">
+              <input type="checkbox" id="autoplayToggle">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <aside class="next-column" aria-label="Video berikutnya">
+        <h3>Berikutnya</h3>
+        <p>Dari channel yang sama dulu, lalu video terbaru lainnya.</p>
+        <div class="next-list" id="nextList"></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/home.js"></script>
+</body>
+</html>
