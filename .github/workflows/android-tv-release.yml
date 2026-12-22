@@ -50,7 +50,6 @@ jobs:
               data += chunk(b"IEND", b"")
               open(path, "wb").write(data)
           base = "android-tv/app/src/main/res"
-          png(f"{base}/drawable-xhdpi/tv_banner.png", 320, 180, (18, 16, 31))
           for folder, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
               png(f"{base}/mipmap-{folder}/ic_launcher.png", size, size, (255, 107, 94))
               png(f"{base}/mipmap-{folder}/ic_launcher_round.png", size, size, (255, 107, 94))
