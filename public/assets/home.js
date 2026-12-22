@@ -24,6 +24,12 @@ const nextBtn = document.getElementById('nextBtn');
 const modalFavoriteBtn = document.getElementById('modalFavorite');
 const openYoutubeLink = document.getElementById('openYoutube');
 const autoplayToggle = document.getElementById('autoplayToggle');
+const modalLayout = document.getElementById('modalLayout');
+const nextColumn = document.getElementById('nextColumn');
+const nextCountdown = document.getElementById('nextCountdown');
+const countdownSeconds = document.getElementById('countdownSeconds');
+const playNextNowBtn = document.getElementById('playNextNow');
+const cancelNextBtn = document.getElementById('cancelNext');
 
 let channels = [];
 let allChannels = [];
@@ -38,6 +44,7 @@ let currentVideo = null;
 let nextQueue = [];
 let ytPlayer = null;
 let progressTimer = null;
+let nextCountdownTimer = null;
 let lastFocusedElement = null;
 let loadSequence = 0;
 let favoriteCache = [];
@@ -538,6 +545,36 @@ function buildNextQueue(video) {
   const seen = new Set();
   return [...sameChannel, ...others].filter(v => !seen.has(v.videoId) && seen.add(v.videoId)).slice(0, 12);
 }
+function cancelNextCountdown() {
+  if (nextCountdownTimer) clearInterval(nextCountdownTimer);
+  nextCountdownTimer = null;
+  nextCountdown.hidden = true;
+}
+function hideNextColumn() {
+  cancelNextCountdown();
+  nextColumn.hidden = true;
+  modalLayout.classList.add('player-only');
+}
+function showNextAfterEnded() {
+  renderNextList();
+  nextColumn.hidden = false;
+  modalLayout.classList.remove('player-only');
+  cancelNextCountdown();
+  if (!autoplayToggle.checked || !nextQueue.length) return;
+  let seconds = 5;
+  countdownSeconds.textContent = String(seconds);
+  nextCountdown.hidden = false;
+  nextCountdownTimer = setInterval(() => {
+    seconds -= 1;
+    if (seconds <= 0) {
+      const next = nextQueue[0];
+      cancelNextCountdown();
+      if (next) openPlayer(next, { fromAutoplay: true });
+      return;
+    }
+    countdownSeconds.textContent = String(seconds);
+  }, 1000);
+}
 function renderNextList() {
   nextListEl.innerHTML = nextQueue.length ? nextQueue.map(video => `
     <button class="next-item" type="button" data-next-video="${escapeAttr(video.videoId)}">
@@ -610,7 +647,7 @@ async function attachYouTubePlayer(videoId) {
           if (event.data === YT.PlayerState.ENDED) {
             captureProgress(true);
             render();
-            if (autoplayToggle.checked && nextQueue.length) openPlayer(nextQueue[0], { fromAutoplay: true });
+            showNextAfterEnded();
           } else if (event.data === YT.PlayerState.PLAYING) {
             startProgressTracking();
           } else if (event.data === YT.PlayerState.PAUSED) {
@@ -634,6 +671,7 @@ function openPlayer(video, options = {}) {
   modalChannel.innerHTML = `${channelAvatarHtml(video)}<span>${escapeHtml(video.channelName || 'Channel')}</span>${metaLine(video) ? `<span>• ${escapeHtml(metaLine(video))}</span>` : ''}`;
   openYoutubeLink.href = video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
   updateModalFavorite();
+  hideNextColumn();
   renderNextList();
 
   const history = historyEntry(video.videoId);
@@ -662,6 +700,7 @@ function openPlayer(video, options = {}) {
   if (!options.fromAutoplay) modalClose.focus({ preventScroll: true });
 }
 function closePlayer() {
+  cancelNextCountdown();
   captureProgress(false);
   stopProgressTracking();
   modalOverlay.classList.remove('open');
@@ -808,6 +847,10 @@ document.addEventListener('keydown', event => {
 nextBtn.addEventListener('click', () => {
   if (nextQueue.length) openPlayer(nextQueue[0]);
 });
+playNextNowBtn.addEventListener('click', () => {
+  if (nextQueue.length) openPlayer(nextQueue[0], { fromAutoplay: true });
+});
+cancelNextBtn.addEventListener('click', cancelNextCountdown);
 nextListEl.addEventListener('click', event => {
   const item = event.target.closest('[data-next-video]');
   if (item) openPlayer(findVideo(item.dataset.nextVideo));
@@ -818,6 +861,7 @@ modalFavoriteBtn.addEventListener('click', () => {
 autoplayToggle.checked = localStorage.getItem('yt_autoplay_next') !== '0';
 autoplayToggle.addEventListener('change', () => {
   localStorage.setItem('yt_autoplay_next', autoplayToggle.checked ? '1' : '0');
+  if (!autoplayToggle.checked) cancelNextCountdown();
 });
 window.addEventListener('beforeunload', () => captureProgress(false));
 

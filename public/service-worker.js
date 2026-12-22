@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yt-keluarga-v2';
+const CACHE_NAME = 'yt-keluarga-v3';
 const SHELL = [
   '/',
   '/manage',

@@ -103,7 +103,7 @@
       </div>
       <button class="modal-close" id="modalClose" type="button" aria-label="Tutup player">×</button>
     </div>
-    <div class="modal-layout">
+    <div class="modal-layout player-only" id="modalLayout">
       <div class="player-column">
         <div class="player-frame" id="playerFrame"></div>
         <div class="player-actions">
@@ -119,9 +119,16 @@
           </label>
         </div>
       </div>
-      <aside class="next-column" aria-label="Video berikutnya">
+      <aside class="next-column" id="nextColumn" aria-label="Video berikutnya" hidden>
         <h3>Berikutnya</h3>
         <p>Dari channel yang sama dulu, lalu video terbaru lainnya.</p>
+        <div class="next-countdown" id="nextCountdown" hidden>
+          <strong>Video berikutnya mulai dalam <span id="countdownSeconds">5</span> detik</strong>
+          <div class="next-countdown-actions">
+            <button class="btn btn-primary" id="playNextNow" type="button">Putar sekarang</button>
+            <button class="btn" id="cancelNext" type="button">Batalkan</button>
+          </div>
+        </div>
         <div class="next-list" id="nextList"></div>
       </aside>
     </div>

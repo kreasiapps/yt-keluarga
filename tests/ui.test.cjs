@@ -32,6 +32,14 @@ async function testIndex() {
         assert.doesNotMatch(String(url), /UC_OFF/);
         return { ok: true, json: async () => ({ videos, errors: [] }) };
       };
+      window.YT = {
+        PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 },
+        Player: class {
+          constructor(iframe, options) { window.__ytEvents = options.events; }
+          getCurrentTime() { return 635; }
+          getDuration() { return 635; }
+        }
+      };
       window.HTMLElement.prototype.scrollIntoView = function () {};
       window.scrollTo = function () {};
     }
@@ -85,7 +93,15 @@ async function testIndex() {
   assert.match(document.getElementById('modalPlayer').src, /youtube\.com\/embed\/v1/);
   assert.match(document.getElementById('modalPlayer').src, /start=120/);
   assert.match(document.getElementById('nextList').textContent, /Riko dan Robot Kecil/);
+  assert.equal(document.getElementById('nextColumn').hidden, true);
+  assert.equal(document.getElementById('modalLayout').classList.contains('player-only'), true);
   assert.equal(document.getElementById('autoplayToggle').checked, true);
+  window.__ytEvents.onStateChange({ data: window.YT.PlayerState.ENDED });
+  assert.equal(document.getElementById('nextColumn').hidden, false);
+  assert.equal(document.getElementById('nextCountdown').hidden, false);
+  assert.equal(document.getElementById('countdownSeconds').textContent, '5');
+  document.getElementById('cancelNext').click();
+  assert.equal(document.getElementById('nextCountdown').hidden, true);
   document.getElementById('autoplayToggle').click();
   assert.equal(window.localStorage.getItem('yt_autoplay_next'), '0');
   document.getElementById('nextBtn').click();
