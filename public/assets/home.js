@@ -16,7 +16,6 @@ const statusText = document.getElementById('statusText');
 const catalogSummary = document.getElementById('catalogSummary');
 const modalOverlay = document.getElementById('modalOverlay');
 const modalTitle = document.getElementById('modalTitle');
-const modalChannel = document.getElementById('modalChannel');
 const modalClose = document.getElementById('modalClose');
 const playerFrame = document.getElementById('playerFrame');
 const nextListEl = document.getElementById('nextList');
@@ -45,6 +44,9 @@ let nextQueue = [];
 let ytPlayer = null;
 let progressTimer = null;
 let nextCountdownTimer = null;
+let heroIndex = 0;
+let heroTimer = null;
+let heroPaused = false;
 let lastFocusedElement = null;
 let loadSequence = 0;
 let favoriteCache = [];
@@ -211,37 +213,73 @@ function renderChips() {
       ${escapeHtml(chip.label)}
     </button>`).join('');
 }
+function latestPerChannel() {
+  const sorted = sortedVideos();
+  return channels
+    .map(channel => sorted.find(video => video.channelId === channel.channelId))
+    .filter(Boolean)
+    .sort((a, b) => publishedTime(b) - publishedTime(a));
+}
+function stopHeroSlider() {
+  if (heroTimer) clearInterval(heroTimer);
+  heroTimer = null;
+}
+function startHeroSlider(count) {
+  stopHeroSlider();
+  if (count < 2 || heroPaused || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  heroTimer = setInterval(() => {
+    heroIndex = (heroIndex + 1) % count;
+    renderHero();
+  }, 6000);
+}
 function renderHero() {
   if (!videos.length || query || activeFilter !== 'all') {
+    stopHeroSlider();
     heroEl.innerHTML = '';
     return;
   }
-  const featured = sortedVideos()[0];
-  const p = PROFILES[profile];
-  const meta = [featured.channelName, metaLine(featured), featured.duration].filter(Boolean).join(' • ');
+  const slides = latestPerChannel();
+  if (!slides.length) {
+    stopHeroSlider();
+    heroEl.innerHTML = '';
+    return;
+  }
+  heroIndex = ((heroIndex % slides.length) + slides.length) % slides.length;
   heroEl.innerHTML = `
-    <div class="hero">
-      ${featured.thumbnail ? `<img class="hero-bg" src="${escapeAttr(featured.thumbnail)}" alt="">` : ''}
-      <div class="hero-content">
-        <span class="eyebrow">★ Pilihan hari ini</span>
-        <h1>${escapeHtml(p.greeting)}</h1>
-        <p class="hero-subtitle">${escapeHtml(p.subtitle)}</p>
-        <div class="hero-video">
-          <div class="hero-video-label">Video unggulan</div>
-          <h2>${escapeHtml(featured.title)}</h2>
-          <div class="hero-meta">${escapeHtml(meta)}</div>
-          <div class="hero-actions">
-            <button class="btn btn-primary play-btn" type="button" data-open-video="${escapeAttr(featured.videoId)}">▶ Putar sekarang</button>
-            <button class="btn" type="button" data-favorite="${escapeAttr(featured.videoId)}" aria-pressed="${isFavorite(featured.videoId)}">${isFavorite(featured.videoId) ? '♥ Tersimpan' : '♡ Simpan favorit'}</button>
+    <div class="hero" id="heroSlider">
+      ${slides.map((video, index) => {
+        const meta = [video.channelName, metaLine(video), video.duration].filter(Boolean).join(' • ');
+        return `
+        <article class="hero-slide ${index === heroIndex ? 'active' : ''}" aria-hidden="${index !== heroIndex}">
+          ${video.thumbnail ? `<img class="hero-bg" src="${escapeAttr(video.thumbnail)}" alt="">` : ''}
+          <div class="hero-content">
+            <span class="eyebrow">★ Terbaru dari ${escapeHtml(video.channelName || 'channel pilihan')}</span>
+            <div class="hero-video">
+              <h1>${escapeHtml(video.title)}</h1>
+              <div class="hero-meta">${escapeHtml(meta)}</div>
+              <div class="hero-actions">
+                <button class="btn btn-primary play-btn" type="button" data-open-video="${escapeAttr(video.videoId)}" ${index !== heroIndex ? 'tabindex="-1"' : ''}>▶ Putar sekarang</button>
+                <button class="btn" type="button" data-favorite="${escapeAttr(video.videoId)}" aria-pressed="${isFavorite(video.videoId)}" ${index !== heroIndex ? 'tabindex="-1"' : ''}>${isFavorite(video.videoId) ? '♥ Tersimpan' : '♡ Simpan favorit'}</button>
+              </div>
+            </div>
           </div>
-          <div class="hero-stats">
-            <span class="stat-pill"><strong>${videos.length}</strong> video</span>
-            <span class="stat-pill"><strong>${channels.length}</strong> channel aktif</span>
-            <span class="stat-pill">Profil <strong>${escapeHtml(p.label)}</strong></span>
-          </div>
+        </article>`;
+      }).join('')}
+      ${slides.length > 1 ? `
+      <div class="hero-controls" aria-label="Navigasi slide video terbaru">
+        <button class="hero-arrow" type="button" data-hero-prev aria-label="Slide sebelumnya">‹</button>
+        <div class="hero-dots">
+          ${slides.map((video, index) => `<button class="hero-dot ${index === heroIndex ? 'active' : ''}" type="button" data-hero-slide="${index}" aria-label="Slide ${index + 1}: ${escapeAttr(video.channelName || video.title)}" aria-current="${index === heroIndex}"></button>`).join('')}
         </div>
-      </div>
+        <button class="hero-arrow" type="button" data-hero-next aria-label="Slide berikutnya">›</button>
+      </div>` : ''}
     </div>`;
+  const slider = document.getElementById('heroSlider');
+  slider?.addEventListener('mouseenter', () => { heroPaused = true; stopHeroSlider(); });
+  slider?.addEventListener('mouseleave', () => { heroPaused = false; startHeroSlider(slides.length); });
+  slider?.addEventListener('focusin', () => { heroPaused = true; stopHeroSlider(); });
+  slider?.addEventListener('focusout', () => { heroPaused = false; startHeroSlider(slides.length); });
+  startHeroSlider(slides.length);
 }
 function filteredVideos() {
   let list = videos;
@@ -668,7 +706,6 @@ function openPlayer(video, options = {}) {
   currentVideo = video;
   nextQueue = buildNextQueue(video);
   modalTitle.textContent = video.title;
-  modalChannel.innerHTML = `${channelAvatarHtml(video)}<span>${escapeHtml(video.channelName || 'Channel')}</span>${metaLine(video) ? `<span>• ${escapeHtml(metaLine(video))}</span>` : ''}`;
   openYoutubeLink.href = video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
   updateModalFavorite();
   hideNextColumn();
@@ -766,6 +803,15 @@ document.getElementById('clearSearch').addEventListener('click', () => {
 });
 refreshBtn.addEventListener('click', () => loadAllVideos({ keepVisible: true }));
 document.addEventListener('click', event => {
+  const heroPrev = event.target.closest('[data-hero-prev]');
+  const heroNext = event.target.closest('[data-hero-next]');
+  const heroDot = event.target.closest('[data-hero-slide]');
+  if (heroPrev || heroNext || heroDot) {
+    const count = latestPerChannel().length || 1;
+    heroIndex = heroDot ? Number(heroDot.dataset.heroSlide) : (heroIndex + (heroNext ? 1 : -1) + count) % count;
+    renderHero();
+    return;
+  }
   const favoriteBtn = event.target.closest('[data-favorite]');
   if (favoriteBtn) {
     event.preventDefault();

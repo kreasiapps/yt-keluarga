@@ -48,8 +48,11 @@ async function testIndex() {
   const { document } = window;
   await sleep(50);
 
-  assert.match(document.querySelector('.hero h1').textContent, /Mau nonton apa hari ini/);
-  assert.match(document.querySelector('.hero-video h2').textContent, /Tayo Pergi/);
+  assert.equal(document.querySelectorAll('.hero-slide').length, 2);
+  assert.match(document.querySelector('.hero-slide.active h1').textContent, /Tayo Pergi/);
+  document.querySelector('[data-hero-next]').click();
+  await sleep(20);
+  assert.match(document.querySelector('.hero-slide.active h1').textContent, /Riko Belajar Roket/);
   assert.match(document.body.textContent, /Lanjut menonton/);
   assert.match(document.body.textContent, /Terbaru dari semua channel/);
   assert.match(document.body.textContent, /Riko The Series/);
@@ -89,6 +92,7 @@ async function testIndex() {
   document.querySelector('[data-open-video="v1"]').click();
   await sleep(20);
   assert.equal(document.getElementById('modalOverlay').hidden, false);
+  assert.equal(document.querySelector('.modal-header'), null);
   assert.match(document.getElementById('modalTitle').textContent, /Riko Belajar Roket/);
   assert.match(document.getElementById('modalPlayer').src, /youtube\.com\/embed\/v1/);
   assert.match(document.getElementById('modalPlayer').src, /start=120/);
@@ -114,7 +118,7 @@ async function testIndex() {
   document.querySelector('[data-profile="anak"]').click();
   await sleep(20);
   assert.equal(window.localStorage.getItem('yt_profile'), 'anak');
-  assert.match(document.querySelector('.hero h1').textContent, /Pilih tontonan seru/);
+  assert.ok(document.querySelector('.hero-slide.active h1'));
   document.querySelector('[data-filter="favorites"]').click();
   await sleep(20);
   assert.match(document.querySelector('#content').textContent, /Belum ada favorit/);
