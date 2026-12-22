@@ -8,6 +8,7 @@ const statsEl = document.getElementById('stats');
 
 function getChannels() {
   try {
+    window.ensureDefaultChannels?.();
     const channels = JSON.parse(localStorage.getItem('yt_channels') || '[]');
     return Array.isArray(channels) ? channels.filter(c => c && c.channelId) : [];
   } catch { return []; }

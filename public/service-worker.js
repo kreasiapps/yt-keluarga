@@ -1,9 +1,10 @@
-const CACHE_NAME = 'yt-keluarga-v1';
+const CACHE_NAME = 'yt-keluarga-v2';
 const SHELL = [
   '/',
   '/manage',
   '/manifest.webmanifest',
   '/icon.svg',
+  '/assets/default-channels.js',
   '/assets/home.css',
   '/assets/home.js',
   '/assets/manage.css',

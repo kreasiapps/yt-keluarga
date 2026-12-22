@@ -6,6 +6,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function testIndex() {
   let html = fs.readFileSync(__dirname + '/../public/index.html', 'utf8');
+  html = html.replace('<script src="/assets/default-channels.js"></script>', '<script>' + fs.readFileSync(__dirname + '/../public/assets/default-channels.js', 'utf8') + '</script>');
   html = html.replace('<script src="/assets/home.js"></script>', '<script>' + fs.readFileSync(__dirname + '/../public/assets/home.js', 'utf8') + '</script>');
   const channels = [
     { channelId: 'UC_RIKO', name: 'Riko The Series', handle: '@Riko', enabled: true },
@@ -108,6 +109,7 @@ async function testIndex() {
 
 async function testManage() {
   let html = fs.readFileSync(__dirname + '/../public/manage.html', 'utf8');
+  html = html.replace('<script src="/assets/default-channels.js"></script>', '<script>' + fs.readFileSync(__dirname + '/../public/assets/default-channels.js', 'utf8') + '</script>');
   html = html.replace('<script src="/assets/manage.js"></script>', '<script>' + fs.readFileSync(__dirname + '/../public/assets/manage.js', 'utf8') + '</script>');
   const channels = [
     { channelId: 'UC_RIKO', name: 'Riko The Series', handle: '@Riko', enabled: true },
@@ -161,7 +163,22 @@ async function testManage() {
   console.log('manage UI tests passed');
 }
 
+function testDefaultChannels() {
+  const script = fs.readFileSync(__dirname + '/../public/assets/default-channels.js', 'utf8');
+  const fresh = new JSDOM(`<!doctype html><script>${script}</script>`, { url: 'https://yt.budijoi.biz.id/', runScripts: 'dangerously' });
+  fresh.window.ensureDefaultChannels();
+  const seeded = JSON.parse(fresh.window.localStorage.getItem('yt_channels'));
+  assert.equal(seeded.length, 6);
+  assert.equal(seeded[0].name, 'Riko The Series');
+  fresh.window.localStorage.setItem('yt_channels', '[]');
+  fresh.window.ensureDefaultChannels();
+  assert.equal(fresh.window.localStorage.getItem('yt_channels'), '[]');
+  fresh.window.close();
+  console.log('default channel tests passed');
+}
+
 (async () => {
+  testDefaultChannels();
   await testIndex();
   await testManage();
 })().catch(error => {

@@ -9,6 +9,7 @@ sumber untuk Cloudflare Pages.
 
 ## Fitur
 
+- Enam channel anak bawaan terisi pada kunjungan pertama.
 - Tambah channel via `@handle`, URL channel, atau channel ID.
 - Aktif/nonaktifkan channel sementara tanpa menghapusnya.
 - Profil tampilan Keluarga, Anak, dan Dewasa.

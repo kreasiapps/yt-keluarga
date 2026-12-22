@@ -416,6 +416,7 @@ function readCatalogCache() {
   return cache;
 }
 async function loadAllVideos({ keepVisible = false } = {}) {
+  window.ensureDefaultChannels?.();
   const storedChannels = loadJSON('yt_channels', []);
   allChannels = Array.isArray(storedChannels) ? storedChannels.filter(c => c && c.channelId) : [];
   channels = allChannels.filter(c => c.enabled !== false);
