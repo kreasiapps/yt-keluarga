@@ -3,6 +3,7 @@ package com.kreasiapps.ytkeluarga.tv
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -57,7 +58,8 @@ class CardAdapter(
 class RowAdapter(
     private val imageLoader: ImageLoader,
     private val onFocus: (Video) -> Unit,
-    private val onClick: (Video) -> Unit
+    private val onClick: (Video) -> Unit,
+    private val onSeeAll: (Row) -> Unit = {}
 ) : RecyclerView.Adapter<RowAdapter.Holder>() {
 
     private var rows: List<Row> = emptyList()
@@ -67,6 +69,7 @@ class RowAdapter(
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(R.id.rowTitle)
+        val seeAll: Button = view.findViewById(R.id.seeAllButton)
         val recycler: RecyclerView = view.findViewById(R.id.rowRecycler)
     }
 
@@ -94,6 +97,8 @@ class RowAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
         holder.title.text = row.title
+        holder.seeAll.visibility = if (row.channelId.isBlank()) View.GONE else View.VISIBLE
+        holder.seeAll.setOnClickListener { onSeeAll(row) }
         holder.recycler.adapter = CardAdapter(row.videos, imageLoader, onFocus, onClick)
     }
 }

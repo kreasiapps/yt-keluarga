@@ -51,7 +51,13 @@ class MainActivity : Activity() {
         adapter = RowAdapter(
             imageLoader = ImageLoader(this),
             onFocus = { video -> lastFocusedVideoId = video.videoId },
-            onClick = { video -> openPlayer(video) }
+            onClick = { video -> openPlayer(video) },
+            onSeeAll = { row ->
+                startActivity(Intent(this, ChannelActivity::class.java).apply {
+                    putExtra(ChannelActivity.EXTRA_CHANNEL_ID, row.channelId)
+                    putExtra(ChannelActivity.EXTRA_CHANNEL_NAME, row.title)
+                })
+            }
         )
         rowsRecycler.layoutManager = LinearLayoutManager(this)
         rowsRecycler.adapter = adapter

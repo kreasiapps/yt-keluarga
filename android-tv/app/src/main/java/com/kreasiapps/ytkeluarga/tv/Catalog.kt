@@ -54,7 +54,7 @@ data class Video(
     }
 }
 
-data class Row(val title: String, val videos: List<Video>)
+data class Row(val title: String, val videos: List<Video>, val channelId: String = "")
 
 object Channels {
     val DEFAULT = listOf(
@@ -91,7 +91,7 @@ object CatalogParser {
             if (list.size < MAX_PER_CHANNEL) list.add(video)
         }
         return channels.mapNotNull { ch ->
-            byChannel[ch.id]?.takeIf { it.isNotEmpty() }?.let { Row(ch.name, it) }
+            byChannel[ch.id]?.takeIf { it.isNotEmpty() }?.let { Row(ch.name, it, ch.id) }
         }
     }
 }
@@ -157,7 +157,7 @@ class CatalogRepository(private val context: Context) {
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Accept-Encoding", "gzip")
-            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.3 (Android TV)")
+            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.4 (Android TV)")
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
             val raw = if (conn.contentEncoding?.contains("gzip", true) == true) {

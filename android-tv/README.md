@@ -1,15 +1,17 @@
-# YT Keluarga TV v0.3
+# YT Keluarga TV v0.4
 
 Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 (`https://yt.budijoi.biz.id`). Dibuat untuk Smart TV Android RAM kecil
 (uji target: Hisense Android 11, RAM 1 GB).
 
-## Fitur v0.3
+## Fitur v0.4
 
 - Beranda native (Kotlin + RecyclerView), bukan WebView: baris horizontal
   per channel untuk 11 channel bawaan (Riko The Series, Tayo Bus Kecil,
   BaLiTa, Kepala Polisi Labrador, Talking Tom, Dunia Budi Roblox,
   Bing, Blippi, CoComelon, BabyBus, dan Bebefinn Bahasa Indonesia).
+- Tombol **Lihat Semua** di tiap baris channel membuka halaman grid
+  semua video channel itu.
 - Navigasi D-pad remote dengan fokus kartu yang jelas (border kuning + membesar).
 - Katalog diambil dari `https://yt.budijoi.biz.id/api/videos`, di-cache lokal
   agar buka berikutnya cepat dan tetap tampil saat koneksi gagal.
@@ -33,7 +35,7 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 
 ### Lewat USB
 
-1. Salin `yt-keluarga-tv-v0.3.apk` ke flashdisk.
+1. Salin `yt-keluarga-tv-v0.4.apk` ke flashdisk.
 2. Colokkan ke TV, buka aplikasi File Manager di TV.
 3. Pilih file APK, izinkan "install dari sumber tidak dikenal" bila diminta,
    lalu Install.
@@ -45,7 +47,7 @@ Aktifkan Developer Options + USB/Wireless debugging di TV, lalu:
 
 ```bash
 adb connect <IP-TV>:5555
-adb install -r yt-keluarga-tv-v0.3.apk
+adb install -r yt-keluarga-tv-v0.4.apk
 ```
 
 ## Build dari source
@@ -62,11 +64,11 @@ export ANDROID_HOME=/path/ke/android-sdk
 Atau pakai script `build-apk.sh` yang memakai toolchain lokal
 `~/workspace/android-toolchain` bila tersedia.
 
-Catatan: APK v0.3 adalah build debug (ditandatangani kunci debug) agar mudah
+Catatan: APK v0.4 adalah build debug (ditandatangani kunci debug) agar mudah
 di-sideload. Untuk rilis publik berikutnya, buat keystore rilis sendiri dan
 jangan pernah commit keystore/password ke repo.
 
-## Batasan v0.3
+## Batasan v0.4
 
 - Belum ada pencarian di TV. Atur Channel tersedia di APK: tambah lewat
   @handle/tautan/channel ID (rule blokir channel musik berlaku), hapus,
