@@ -113,60 +113,111 @@ function extractChannelAvatar(meta) {
   return Array.isArray(sources) && sources.length ? sources[sources.length - 1]?.url || '' : '';
 }
 
-function extractVideos(html) {
+function videoFromLockup(lockup) {
+  if (!lockup) return null;
+  if (lockup.contentType && lockup.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') return null;
+  const vid = lockup.contentId || '';
+  if (!vid) return null;
+  const meta = lockup?.metadata?.lockupMetadataViewModel || {};
+  const titleText = textValue(meta?.title);
+  if (/#shorts/i.test(titleText)) return null;
+  const { views, publishedText } = classifyMetadata(metadataParts(lockup, meta));
+  return {
+    title: titleText,
+    link: `https://www.youtube.com/watch?v=${vid}`,
+    published: parseRelativeTime(publishedText),
+    publishedText,
+    videoId: vid,
+    thumbnail: extractThumbnail(lockup),
+    duration: extractDuration(lockup),
+    channelAvatar: extractChannelAvatar(meta),
+    views,
+  };
+}
+
+function extractFromContents(contents) {
+  const videos = [];
+  let continuation = '';
+  for (const item of contents || []) {
+    const lockup = item?.richItemRenderer?.content?.lockupViewModel;
+    const video = videoFromLockup(lockup);
+    if (video) videos.push(video);
+    const token = item?.continuationItemRenderer?.continuationEndpoint
+      ?.continuationCommand?.token;
+    if (token) continuation = token;
+  }
+  return { videos, continuation };
+}
+
+export function extractVideos(html) {
   const m = html.match(/ytInitialData\s*=\s*({.*?});/s);
   if (!m) throw new Error('ytInitialData tidak ditemukan');
-
   const data = JSON.parse(m[1]);
   const tabs = data?.contents?.twoColumnBrowseResultsRenderer?.tabs || [];
-  const videos = [];
-
   for (const tab of tabs) {
     const tr = tab?.tabRenderer;
     if (!tr || typeof tr.title !== 'string') continue;
     if (!/^(video|videos)$/i.test(tr.title)) continue;
-
-    const contents = tr?.content?.richGridRenderer?.contents || [];
-    for (const item of contents) {
-      const lockup = item?.richItemRenderer?.content?.lockupViewModel;
-      if (!lockup) continue;
-      if (lockup.contentType && lockup.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
-
-      const vid = lockup.contentId || '';
-      if (!vid) continue;
-      const meta = lockup?.metadata?.lockupMetadataViewModel || {};
-      const titleText = textValue(meta?.title);
-      if (/#shorts/i.test(titleText)) continue;
-
-      const { views, publishedText } = classifyMetadata(metadataParts(lockup, meta));
-      videos.push({
-        title: titleText,
-        link: `https://www.youtube.com/watch?v=${vid}`,
-        published: parseRelativeTime(publishedText),
-        publishedText,
-        videoId: vid,
-        thumbnail: extractThumbnail(lockup),
-        duration: extractDuration(lockup),
-        channelAvatar: extractChannelAvatar(meta),
-        views,
-      });
-    }
+    return extractFromContents(tr?.content?.richGridRenderer?.contents || []);
   }
-  return videos;
+  return { videos: [], continuation: '' };
 }
 
-async function fetchChannelVideos(channelId) {
+export function extractContinuationPage(data) {
+  const actions = data?.onResponseReceivedActions || [];
+  for (const action of actions) {
+    const items = action?.appendContinuationItemsAction?.continuationItems
+      || action?.reloadContinuationItemsCommand?.continuationItems;
+    if (Array.isArray(items)) return extractFromContents(items);
+  }
+  return { videos: [], continuation: '' };
+}
+
+async function fetchChannelPage(channelId) {
   const res = await fetch(`https://www.youtube.com/channel/${encodeURIComponent(channelId)}/videos`, {
     headers: { 'User-Agent': UA, 'Accept-Language': 'id-ID,id;q=0.9' },
   });
   if (!res.ok) throw new Error(`YouTube merespons ${res.status}`);
-  const html = await res.text();
-  return extractVideos(html).map(video => ({ ...video, channelId }));
+  return res.text();
+}
+
+async function fetchContinuation(channelId, continuation) {
+  const html = await fetchChannelPage(channelId);
+  const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
+  const contextMatch = html.match(/"INNERTUBE_CONTEXT":({.*?}),"INNERTUBE_CONTEXT_CLIENT_NAME"/s);
+  if (!apiKey || !contextMatch) throw new Error('Kunci kelanjutan YouTube tidak ditemukan');
+  const context = JSON.parse(contextMatch[1]);
+  const res = await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: {
+      'User-Agent': UA,
+      'Accept-Language': 'id-ID,id;q=0.9',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ context, continuation }),
+  });
+  if (!res.ok) throw new Error(`YouTube merespons ${res.status}`);
+  const data = await res.json();
+  const page = extractContinuationPage(data);
+  return {
+    videos: page.videos.map(video => ({ ...video, channelId })),
+    continuation: page.continuation,
+  };
+}
+
+async function fetchChannelVideos(channelId) {
+  const html = await fetchChannelPage(channelId);
+  const page = extractVideos(html);
+  return {
+    videos: page.videos.map(video => ({ ...video, channelId })),
+    continuation: page.continuation,
+  };
 }
 
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const channelIds = url.searchParams.getAll('channelId').filter(Boolean);
+  const continuation = url.searchParams.get('continuation')?.trim() || '';
 
   if (channelIds.length === 0) {
     return new Response(JSON.stringify({ error: 'channelId diperlukan', videos: [] }), {
@@ -175,28 +226,37 @@ export async function onRequest(context) {
     });
   }
 
-  const settled = await Promise.allSettled(channelIds.map(fetchChannelVideos));
+  const settled = continuation && channelIds.length === 1
+    ? await Promise.allSettled([fetchContinuation(channelIds[0], continuation)])
+    : await Promise.allSettled(channelIds.map(fetchChannelVideos));
   const allVideos = [];
   const errors = [];
+  const continuations = {};
   let successfulChannels = 0;
   settled.forEach((result, index) => {
     if (result.status === 'fulfilled') {
       successfulChannels += 1;
-      allVideos.push(...result.value);
+      allVideos.push(...result.value.videos);
+      if (result.value.continuation) {
+        continuations[channelIds[index]] = result.value.continuation;
+      }
     } else {
       errors.push({ channelId: channelIds[index], error: result.reason?.message || 'Gagal memuat channel' });
     }
   });
 
-  allVideos.sort((a, b) => {
-    const aTime = Date.parse(a.published || '') || 0;
-    const bTime = Date.parse(b.published || '') || 0;
-    return bTime - aTime;
-  });
+  if (channelIds.length > 1) {
+    allVideos.sort((a, b) => {
+      const aTime = Date.parse(a.published || '') || 0;
+      const bTime = Date.parse(b.published || '') || 0;
+      return bTime - aTime;
+    });
+  }
 
   const status = successfulChannels ? 200 : 502;
   return new Response(JSON.stringify({
     videos: allVideos,
+    continuations,
     errors,
     ...(successfulChannels ? {} : { error: errors[0]?.error || 'Tidak ada video yang bisa dimuat' })
   }), {

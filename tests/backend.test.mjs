@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { onRequest } from '../functions/api/videos.js';
+import { onRequest, extractContinuationPage } from '../functions/api/videos.js';
 import { isMusicChannel } from '../functions/api/resolve.js';
 
 const data = {
@@ -83,3 +83,21 @@ assert.equal(isMusicChannel('CoComelon Bahasa Indonesia - Lagu Anak Anak', '@coc
 assert.equal(isMusicChannel('Riko The Series', '@rikotheseries', 'kartun anak'), false);
 assert.equal(isMusicChannel('Gadgetin', '@gadgetin', 'review gadget'), false);
 console.log('music channel rule tests passed');
+
+const continuationPage = extractContinuationPage({
+  onResponseReceivedActions: [{
+    appendContinuationItemsAction: {
+      continuationItems: [
+        { richItemRenderer: { content: { lockupViewModel: {
+          contentType: 'LOCKUP_CONTENT_TYPE_VIDEO', contentId: 'lama123',
+          metadata: { lockupMetadataViewModel: { title: { content: 'Video Lama' } } }
+        } } } },
+        { continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'TOKEN_BERIKUTNYA' } } } }
+      ]
+    }
+  }]
+});
+assert.equal(continuationPage.videos.length, 1);
+assert.equal(continuationPage.videos[0].videoId, 'lama123');
+assert.equal(continuationPage.continuation, 'TOKEN_BERIKUTNYA');
+console.log('continuation tests passed');
