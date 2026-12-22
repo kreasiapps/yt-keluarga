@@ -63,7 +63,12 @@ object Channels {
         Channel("UC5Tg_aUYKBtpnGipTVqDDuQ", "BaLiTa", "@babalilitata"),
         Channel("UC6aqjgudZf5zpVx9-58SvDg", "Kepala Polisi Labrador", "@sherifflabradorid"),
         Channel("UCm3hAp1m1xlAz0ve_EKAo4g", "Talking Tom", "@talkingtom"),
-        Channel("UCJ9v-fDARn2Vyl1TX9PfVyA", "Dunia Budi Roblox", "@duniabudiroblox")
+        Channel("UCJ9v-fDARn2Vyl1TX9PfVyA", "Dunia Budi Roblox", "@duniabudiroblox"),
+        Channel("UCqjySA1xjDeJXXFrFgOiihQ", "Bing Bahasa Indonesia", "@bingindonesia"),
+        Channel("UCIOO268dRFA8Gae-ksXrpvw", "Blippi Bahasa Indonesia", "@blippiindonesia"),
+        Channel("UCmvt6nTpB0nOEtfZY1Jgp2g", "CoComelon Bahasa Indonesia", "@cocomelonindonesia"),
+        Channel("UC5v3gjCQLFeg8eBXO7ShdpQ", "BabyBus Bahasa Indonesia", "@babybusid"),
+        Channel("UCquOMvfK0_hglTuZPQE41Wg", "Bebefinn Bahasa Indonesia", "@bebefinn_indonesian")
     )
 }
 
@@ -114,7 +119,7 @@ class CatalogRepository(private val context: Context) {
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Accept-Encoding", "gzip")
-            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.1 (Android TV)")
+            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.2 (Android TV)")
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
             val raw = if (conn.contentEncoding?.contains("gzip", true) == true) {

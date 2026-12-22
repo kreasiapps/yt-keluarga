@@ -60,7 +60,7 @@ class ImageLoader(context: Context) {
                 conn.connectTimeout = 6_000
                 conn.readTimeout = 10_000
                 conn.instanceFollowRedirects = true
-                conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.1 (Android TV)")
+                conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.2 (Android TV)")
                 if (conn.responseCode !in 200..299) return null
                 val tmp = File(cacheDir, hash(url) + ".tmp")
                 conn.inputStream.use { input ->

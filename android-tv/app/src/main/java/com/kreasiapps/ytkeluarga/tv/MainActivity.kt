@@ -13,6 +13,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import org.json.JSONArray
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -214,9 +215,21 @@ class MainActivity : Activity() {
 
     private fun openPlayer(video: Video) {
         HistoryStore.record(this, video)
+        val rows = adapter.rows()
+        val sameChannel = rows.firstOrNull { row ->
+            row.videos.any { it.videoId == video.videoId && it.channelId == video.channelId }
+        }?.videos.orEmpty()
+        val afterCurrent = sameChannel.dropWhile { it.videoId != video.videoId }.drop(1)
+        val others = rows.flatMap { it.videos }
+        val queue = (afterCurrent + others)
+            .filter { it.videoId != video.videoId }
+            .distinctBy { it.videoId }
+            .take(20)
+        val queueJson = JSONArray().apply { queue.forEach { put(it.toJson()) } }.toString()
         val intent = Intent(this, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_VIDEO_ID, video.videoId)
             putExtra(PlayerActivity.EXTRA_TITLE, video.title)
+            putExtra(PlayerActivity.EXTRA_QUEUE, queueJson)
         }
         startActivity(intent)
     }

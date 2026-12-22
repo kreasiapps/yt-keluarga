@@ -1,14 +1,15 @@
-# YT Keluarga TV v0.1
+# YT Keluarga TV v0.2
 
 Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 (`https://yt.budijoi.biz.id`). Dibuat untuk Smart TV Android RAM kecil
 (uji target: Hisense Android 11, RAM 1 GB).
 
-## Fitur v0.1
+## Fitur v0.2
 
 - Beranda native (Kotlin + RecyclerView), bukan WebView: baris horizontal
-  per channel untuk 6 channel bawaan (Riko The Series, Tayo Bus Kecil,
-  BaLiTa, Kepala Polisi Labrador, Talking Tom, Dunia Budi Roblox).
+  per channel untuk 11 channel bawaan (Riko The Series, Tayo Bus Kecil,
+  BaLiTa, Kepala Polisi Labrador, Talking Tom, Dunia Budi Roblox,
+  Bing, Blippi, CoComelon, BabyBus, dan Bebefinn Bahasa Indonesia).
 - Navigasi D-pad remote dengan fokus kartu yang jelas (border kuning + membesar).
 - Katalog diambil dari `https://yt.budijoi.biz.id/api/videos`, di-cache lokal
   agar buka berikutnya cepat dan tetap tampil saat koneksi gagal.
@@ -21,6 +22,8 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
   - OK / Play-Pause: jeda / putar
   - Fast-forward / Rewind: lompat 10 detik
   - Menu: buka video di aplikasi YouTube TV (fallback)
+  - Video selesai: panel Berikutnya muncul dengan hitung mundur 5 detik,
+    tombol Putar sekarang / Batalkan, lalu lanjut otomatis
 - Tombol **Segarkan** di header (atau tombol Menu di beranda) untuk memuat
   ulang katalog. Keadaan error punya tombol **Coba Lagi**.
 - Tanpa iklan, tanpa login, tanpa analytics. Permission hanya `INTERNET`.
@@ -29,7 +32,7 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 
 ### Lewat USB
 
-1. Salin `yt-keluarga-tv-v0.1.apk` ke flashdisk.
+1. Salin `yt-keluarga-tv-v0.2.apk` ke flashdisk.
 2. Colokkan ke TV, buka aplikasi File Manager di TV.
 3. Pilih file APK, izinkan "install dari sumber tidak dikenal" bila diminta,
    lalu Install.
@@ -41,7 +44,7 @@ Aktifkan Developer Options + USB/Wireless debugging di TV, lalu:
 
 ```bash
 adb connect <IP-TV>:5555
-adb install -r yt-keluarga-tv-v0.1.apk
+adb install -r yt-keluarga-tv-v0.2.apk
 ```
 
 ## Build dari source
@@ -58,18 +61,14 @@ export ANDROID_HOME=/path/ke/android-sdk
 Atau pakai script `build-apk.sh` yang memakai toolchain lokal
 `~/workspace/android-toolchain` bila tersedia.
 
-Catatan: APK v0.1 adalah build debug (ditandatangani kunci debug) agar mudah
+Catatan: APK v0.2 adalah build debug (ditandatangani kunci debug) agar mudah
 di-sideload. Untuk rilis publik berikutnya, buat keystore rilis sendiri dan
 jangan pernah commit keystore/password ke repo.
 
-## Batasan v0.1
+## Batasan v0.2
 
-- Channel masih 6 bawaan; belum ada pencarian dan Atur Channel di TV
+- Channel masih 11 bawaan; belum ada pencarian dan Atur Channel di TV
   (atur channel tetap lewat web).
 - Lanjut Menonton belum menyimpan posisi/progress, hanya daftar terakhir.
 - Kualitas video mengikuti player YouTube; belum ada pilihan kualitas manual.
-- Belum ada favorit terpisah per profil.
-
-## Catatan salinan repo
-
-Salinan di repo ini berisi source teks. Aset biner (ikon mipmap PNG, banner TV, dan `gradle/wrapper/gradle-wrapper.jar`) disertakan dalam paket source ZIP v0.1 yang dibagikan bersama APK, karena jalur push yang dipakai belum mendukung file biner. Untuk build dari repo, salin aset biner tersebut ke path yang sama terlebih dahulu, atau gunakan Gradle 8.7 yang terpasang lokal.
+- Tanpa profil dan favorit, sama seperti web.

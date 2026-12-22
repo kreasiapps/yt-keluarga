@@ -18,10 +18,12 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.JavascriptInterface
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
+import org.json.JSONArray
 
 /**
  * Player fullscreen memakai YouTube IFrame Player API resmi di dalam WebView.
@@ -33,6 +35,9 @@ class PlayerActivity : Activity() {
     private var webView: WebView? = null
     private var videoId: String = ""
     private var isPlaying = true
+    private val queue = ArrayDeque<Video>()
+    private var countdownSeconds = 0
+    private var countdownRunnable: Runnable? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +54,16 @@ class PlayerActivity : Activity() {
 
         findViewById<Button>(R.id.openYoutubeButton).setOnClickListener { openInYouTube() }
         findViewById<Button>(R.id.playerBackButton).setOnClickListener { finish() }
+        findViewById<Button>(R.id.playNextButton).setOnClickListener { playNext() }
+        findViewById<Button>(R.id.cancelNextButton).setOnClickListener { cancelNext() }
+        try {
+            val arr = JSONArray(intent.getStringExtra(EXTRA_QUEUE).orEmpty())
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { Video.fromJson(it) }?.let { queue.addLast(it) }
+            }
+        } catch (_: Exception) {
+            queue.clear()
+        }
 
         val hint = findViewById<TextView>(R.id.playerHint)
         main.postDelayed({ hint.animate().alpha(0f).setDuration(600).start() }, 5_000)
@@ -75,8 +90,9 @@ class PlayerActivity : Activity() {
             loadWithOverviewMode = true
             useWideViewPort = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = userAgentString + " YTKeluargaTV/0.1"
+            userAgentString = userAgentString + " YTKeluargaTV/0.2"
         }
+        view.addJavascriptInterface(PlayerBridge(), "AndroidPlayer")
         view.webChromeClient = WebChromeClient()
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
@@ -134,12 +150,20 @@ class PlayerActivity : Activity() {
                       origin: 'https://yt.budijoi.biz.id'
                     },
                     events: {
-                      onReady: function(e) { e.target.playVideo(); }
+                      onReady: function(e) { e.target.playVideo(); },
+                      onStateChange: function(e) {
+                        if (e.data === YT.PlayerState.ENDED && window.AndroidPlayer) {
+                          AndroidPlayer.onEnded();
+                        }
+                      }
                     }
                   });
                 }
                 function ytPlay() { if (player && player.playVideo) player.playVideo(); }
                 function ytPause() { if (player && player.pauseVideo) player.pauseVideo(); }
+                function ytLoad(id) {
+                  if (player && player.loadVideoById) player.loadVideoById(id);
+                }
                 function ytSeekBy(sec) {
                   if (player && player.getCurrentTime) {
                     player.seekTo(Math.max(0, player.getCurrentTime() + sec), true);
@@ -149,6 +173,71 @@ class PlayerActivity : Activity() {
             </body>
             </html>
         """.trimIndent()
+    }
+
+    inner class PlayerBridge {
+        @JavascriptInterface
+        fun onEnded() {
+            main.post { showNextCountdown() }
+        }
+    }
+
+    private fun showNextCountdown() {
+        val next = queue.firstOrNull() ?: return
+        isPlaying = false
+        findViewById<TextView>(R.id.nextTitle).text = next.title
+        findViewById<TextView>(R.id.nextChannel).text = next.meta()
+        findViewById<View>(R.id.nextPanel).visibility = View.VISIBLE
+        findViewById<Button>(R.id.playNextButton).requestFocus()
+        startCountdown()
+    }
+
+    private fun startCountdown() {
+        cancelCountdownTimer()
+        countdownSeconds = 5
+        updateCountdownText()
+        val runnable = object : Runnable {
+            override fun run() {
+                countdownSeconds -= 1
+                if (countdownSeconds <= 0) {
+                    playNext()
+                } else {
+                    updateCountdownText()
+                    main.postDelayed(this, 1_000)
+                }
+            }
+        }
+        countdownRunnable = runnable
+        main.postDelayed(runnable, 1_000)
+    }
+
+    private fun updateCountdownText() {
+        findViewById<TextView>(R.id.nextCountdownText).text =
+            "Berikutnya dalam $countdownSeconds detik"
+    }
+
+    private fun cancelCountdownTimer() {
+        countdownRunnable?.let { main.removeCallbacks(it) }
+        countdownRunnable = null
+    }
+
+    private fun cancelNext() {
+        cancelCountdownTimer()
+        findViewById<View>(R.id.nextPanel).visibility = View.GONE
+        webView?.requestFocus()
+    }
+
+    private fun playNext() {
+        cancelCountdownTimer()
+        val next = if (queue.isEmpty()) null else queue.removeFirst()
+        findViewById<View>(R.id.nextPanel).visibility = View.GONE
+        if (next == null) return
+        videoId = next.videoId
+        isPlaying = true
+        HistoryStore.record(this, next)
+        val safeId = next.videoId.replace(Regex("[^A-Za-z0-9_-]"), "")
+        webView?.evaluateJavascript("ytLoad('$safeId')", null)
+        webView?.requestFocus()
     }
 
     private fun showError() {
@@ -178,7 +267,11 @@ class PlayerActivity : Activity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_BACK -> {
-                finish()
+                if (findViewById<View>(R.id.nextPanel).visibility == View.VISIBLE) {
+                    cancelNext()
+                } else {
+                    finish()
+                }
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
@@ -192,7 +285,8 @@ class PlayerActivity : Activity() {
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_SPACE -> {
-                if (findViewById<View>(R.id.playerError).visibility == View.VISIBLE) {
+                if (findViewById<View>(R.id.playerError).visibility == View.VISIBLE ||
+                    findViewById<View>(R.id.nextPanel).visibility == View.VISIBLE) {
                     return super.onKeyDown(keyCode, event)
                 }
                 togglePlayPause()
@@ -216,6 +310,7 @@ class PlayerActivity : Activity() {
     }
 
     override fun onPause() {
+        cancelCountdownTimer()
         webView?.evaluateJavascript("ytPause()", null)
         webView?.onPause()
         super.onPause()
@@ -225,7 +320,11 @@ class PlayerActivity : Activity() {
         super.onResume()
         hideSystemUi()
         webView?.onResume()
-        if (isPlaying) webView?.evaluateJavascript("ytPlay()", null)
+        if (findViewById<View>(R.id.nextPanel).visibility == View.VISIBLE) {
+            startCountdown()
+        } else if (isPlaying) {
+            webView?.evaluateJavascript("ytPlay()", null)
+        }
     }
 
     override fun onDestroy() {
@@ -256,6 +355,7 @@ class PlayerActivity : Activity() {
     companion object {
         const val EXTRA_VIDEO_ID = "video_id"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_QUEUE = "queue"
         private const val BASE_URL = "https://yt.budijoi.biz.id/"
     }
 }
