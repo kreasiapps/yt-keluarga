@@ -25,7 +25,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -70,6 +73,11 @@ jobs:
         run: |
           version="${{ inputs.tag || github.ref_name }}"
           version="${version#tv-}"
-          gh release create "${{ inputs.tag || github.ref_name }}" "yt-keluarga-tv-${version}.apk" \
-            --title "YT Keluarga TV ${version}" \
-            --notes "APK Android TV YT Keluarga ${version}: 11 channel anak Bahasa Indonesia, katalog native ringan, panel Berikutnya hitung mundur 5 detik. Build debug untuk sideload di Smart TV Android."
+          tag="${{ inputs.tag || github.ref_name }}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "yt-keluarga-tv-${version}.apk" --clobber
+          else
+            gh release create "$tag" "yt-keluarga-tv-${version}.apk" \
+              --title "YT Keluarga TV ${version}" \
+              --notes "APK Android TV YT Keluarga ${version}: 11 channel anak Bahasa Indonesia, katalog native ringan, panel Berikutnya hitung mundur 5 detik. Build debug untuk sideload di Smart TV Android."
+          fi
