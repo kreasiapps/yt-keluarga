@@ -1,0 +1,177 @@
+package com.kreasiapps.ytkeluarga.tv
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.zip.GZIPInputStream
+
+data class Channel(val id: String, val name: String, val handle: String)
+
+data class Video(
+    val videoId: String,
+    val title: String,
+    val thumbnail: String,
+    val channelId: String,
+    val channelName: String,
+    val duration: String,
+    val publishedText: String,
+    val views: String
+) {
+    fun meta(): String = listOf(channelName, views, publishedText)
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("videoId", videoId)
+        put("title", title)
+        put("thumbnail", thumbnail)
+        put("channelId", channelId)
+        put("channelName", channelName)
+        put("duration", duration)
+        put("publishedText", publishedText)
+        put("views", views)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject, fallbackChannelName: String = ""): Video? {
+            val id = o.optString("videoId").trim()
+            if (id.isEmpty()) return null
+            return Video(
+                videoId = id,
+                title = o.optString("title").ifBlank { "Tanpa judul" },
+                thumbnail = o.optString("thumbnail"),
+                channelId = o.optString("channelId"),
+                channelName = o.optString("channelName").ifBlank { fallbackChannelName },
+                duration = o.optString("duration"),
+                publishedText = o.optString("publishedText"),
+                views = o.optString("views")
+            )
+        }
+    }
+}
+
+data class Row(val title: String, val videos: List<Video>)
+
+object Channels {
+    val DEFAULT = listOf(
+        Channel("UCHzkGRP2y-3QJQWzVkHNGgg", "Riko The Series", "@rikotheseries"),
+        Channel("UCUaZwCnn6Z-16BmkKngSs0g", "Tayo Bus Kecil", "@tayobahasaindonesia"),
+        Channel("UC5Tg_aUYKBtpnGipTVqDDuQ", "BaLiTa", "@babalilitata"),
+        Channel("UC6aqjgudZf5zpVx9-58SvDg", "Kepala Polisi Labrador", "@sherifflabradorid"),
+        Channel("UCm3hAp1m1xlAz0ve_EKAo4g", "Talking Tom", "@talkingtom"),
+        Channel("UCJ9v-fDARn2Vyl1TX9PfVyA", "Dunia Budi Roblox", "@duniabudiroblox")
+    )
+}
+
+object CatalogParser {
+    const val MAX_PER_CHANNEL = 30
+
+    /** Kelompokkan respons /api/videos menjadi baris per channel, urutan channel bawaan. */
+    fun parse(json: String, channels: List<Channel> = Channels.DEFAULT): List<Row> {
+        val root = JSONObject(json)
+        val arr = root.optJSONArray("videos") ?: JSONArray()
+        val byChannel = LinkedHashMap<String, MutableList<Video>>()
+        val seen = HashSet<String>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val channelId = o.optString("channelId")
+            val channelName = channels.firstOrNull { it.id == channelId }?.name ?: ""
+            val video = Video.fromJson(o, channelName) ?: continue
+            if (!seen.add(video.videoId)) continue
+            val list = byChannel.getOrPut(channelId) { mutableListOf() }
+            if (list.size < MAX_PER_CHANNEL) list.add(video)
+        }
+        return channels.mapNotNull { ch ->
+            byChannel[ch.id]?.takeIf { it.isNotEmpty() }?.let { Row(ch.name, it) }
+        }
+    }
+}
+
+class CatalogRepository(private val context: Context) {
+    private val cacheFile: File get() = File(context.filesDir, "catalog-cache.json")
+
+    fun cachedJson(): String? = try {
+        if (cacheFile.exists() && cacheFile.length() in 1..MAX_CACHE_BYTES) {
+            cacheFile.readText(Charsets.UTF_8)
+        } else null
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Panggil dari background thread. */
+    fun fetchJson(): String {
+        val query = Channels.DEFAULT.joinToString("&") {
+            "channelId=" + URLEncoder.encode(it.id, "UTF-8")
+        }
+        val conn = URL("$API_BASE?$query").openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 20_000
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Accept-Encoding", "gzip")
+            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.1 (Android TV)")
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            val raw = if (conn.contentEncoding?.contains("gzip", true) == true) {
+                GZIPInputStream(conn.inputStream)
+            } else {
+                conn.inputStream
+            }
+            val text = raw.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (text.length > MAX_CACHE_BYTES) throw IllegalStateException("Katalog terlalu besar")
+            // Validasi sebelum disimpan sebagai cache.
+            JSONObject(text)
+            try {
+                val tmp = File(context.filesDir, "catalog-cache.tmp")
+                tmp.writeText(text, Charsets.UTF_8)
+                if (!tmp.renameTo(cacheFile)) {
+                    cacheFile.writeText(text, Charsets.UTF_8)
+                    tmp.delete()
+                }
+            } catch (_: Exception) {
+                // Cache gagal tidak menggagalkan katalog.
+            }
+            return text
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    companion object {
+        private const val API_BASE = "https://yt.budijoi.biz.id/api/videos"
+        private const val MAX_CACHE_BYTES = 4 * 1024 * 1024
+    }
+}
+
+object HistoryStore {
+    private const val PREFS = "yt_keluarga_tv"
+    private const val KEY = "history"
+    private const val MAX = 12
+
+    fun load(context: Context): List<Video> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { Video.fromJson(it) }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun record(context: Context, video: Video) {
+        val updated = (listOf(video) + load(context).filter { it.videoId != video.videoId })
+            .take(MAX)
+        val arr = JSONArray()
+        updated.forEach { arr.put(it.toJson()) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, arr.toString()).apply()
+    }
+}
