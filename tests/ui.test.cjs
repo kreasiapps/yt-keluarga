@@ -25,8 +25,8 @@ async function testIndex() {
     pretendToBeVisual: true,
     beforeParse(window) {
       window.localStorage.setItem('yt_channels', JSON.stringify(channels));
-      window.localStorage.setItem('yt_defaults_version', '2');
-      window.localStorage.setItem('yt_defaults_version', '2');
+      window.localStorage.setItem('yt_defaults_version', '3');
+      window.localStorage.setItem('yt_defaults_version', '3');
       window.localStorage.setItem('yt_history_keluarga', JSON.stringify([{ ...videos[0], channelName: 'Riko The Series', progressSeconds: 120, durationSeconds: 635, completed: false }]));
       window.fetch = async url => {
         assert.match(String(url), /channelId=UC_RIKO/);
@@ -128,7 +128,7 @@ async function testManage() {
     pretendToBeVisual: true,
     beforeParse(window) {
       window.localStorage.setItem('yt_channels', JSON.stringify(channels));
-      window.localStorage.setItem('yt_defaults_version', '2');
+      window.localStorage.setItem('yt_defaults_version', '3');
       window.confirm = () => true;
       window.fetch = async url => {
         if (String(url).includes('%40MusikHits')) {
@@ -185,7 +185,7 @@ function testDefaultChannels() {
   const fresh = new JSDOM(`<!doctype html><script>${script}</script>`, { url: 'https://yt.budijoi.biz.id/', runScripts: 'dangerously' });
   fresh.window.ensureDefaultChannels();
   const seeded = JSON.parse(fresh.window.localStorage.getItem('yt_channels'));
-  assert.equal(seeded.length, 11);
+  assert.equal(seeded.length, 22);
   assert.ok(seeded.some(c => c.name === 'Bing Bahasa Indonesia'));
   assert.ok(seeded.some(c => c.name === 'Blippi Bahasa Indonesia'));
   assert.equal(seeded[0].name, 'Riko The Series');
@@ -197,9 +197,10 @@ function testDefaultChannels() {
   fresh.window.localStorage.removeItem('yt_defaults_version');
   fresh.window.ensureDefaultChannels();
   const migrated = JSON.parse(fresh.window.localStorage.getItem('yt_channels'));
-  assert.equal(migrated.length, 6);
+  assert.equal(migrated.length, 17);
   assert.equal(migrated[0].name, 'Custom');
   assert.ok(migrated.some(c => c.name === 'CoComelon Bahasa Indonesia'));
+  assert.ok(migrated.some(c => c.name === 'PAW Patrol Bahasa Indonesia'));
   fresh.window.close();
   console.log('default channel tests passed');
 }
