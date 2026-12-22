@@ -1,0 +1,9 @@
+git clone git@github.com:kreasiapps/yt-keluarga.git
+cd yt-keluarga
+mkdir -p .github/workflows
+cp ~/Downloads/android-tv-release.yml .github/workflows/
+git add .github/workflows/android-tv-release.yml
+git commit -m "Tambah workflow release Android TV"
+git push
+git tag tv-v0.2
+git push origin tv-v0.2
