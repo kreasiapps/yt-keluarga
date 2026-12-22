@@ -29,18 +29,6 @@
     </div>
 
     <div class="header-actions">
-      <details class="profile-menu" id="profileMenu">
-        <summary aria-label="Pilih profil tampilan">
-          <span class="profile-avatar" id="profileAvatar">K</span>
-          <span id="profileName">Keluarga</span>
-        </summary>
-        <div class="profile-options" role="menu" aria-label="Profil tampilan">
-          <p>Favorit dan riwayat tersimpan terpisah untuk tiap profil. Daftar channel tetap sama.</p>
-          <button class="profile-option" type="button" data-profile="keluarga">Keluarga</button>
-          <button class="profile-option" type="button" data-profile="anak">Anak</button>
-          <button class="profile-option" type="button" data-profile="dewasa">Dewasa</button>
-        </div>
-      </details>
       <a href="/manage" class="btn btn-quiet" aria-label="Atur Channel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
         <span class="manage-label">Atur Channel</span>
@@ -70,7 +58,7 @@
   <div id="content"></div>
 
   <footer class="footer">
-    <span>YT Keluarga memakai katalog channel yang kamu atur sendiri. Favorit dan riwayat hanya tersimpan di browser ini.</span>
+    <span>YT Keluarga memakai katalog channel yang kamu atur sendiri. Riwayat menonton hanya tersimpan di browser ini.</span>
     <span id="catalogSummary"></span>
   </footer>
 </main>
@@ -83,10 +71,6 @@
   <button type="button" data-nav="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
     Cari
-  </button>
-  <button type="button" data-nav="favorites">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 20.5S4 15.7 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.8-8 10.6-8 10.6Z"></path></svg>
-    Favorit
   </button>
   <a href="/manage">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
@@ -103,7 +87,6 @@
         <div class="player-frame" id="playerFrame"></div>
         <div class="player-actions">
           <button class="btn btn-primary" id="nextBtn" type="button">Video berikutnya</button>
-          <button class="btn" id="modalFavorite" type="button" aria-pressed="false">♡ Favorit</button>
           <a class="btn btn-quiet" id="openYoutube" href="#" target="_blank" rel="noopener">Buka di YouTube</a>
           <label class="autoplay-control">
             Putar berikutnya otomatis

@@ -1,10 +1,4 @@
 const PALETTE = ['#ff6b5e', '#ffc94d', '#43d9a3', '#55b7ff', '#9b7bff', '#ff7ab6', '#7ee081', '#ffb35c'];
-const PROFILES = {
-  keluarga: { label: 'Keluarga', initial: 'K', greeting: 'Mau nonton apa hari ini?', subtitle: 'Video terbaru dari channel pilihan keluarga, tersusun rapi tanpa Shorts yang nyelonong.' },
-  anak: { label: 'Anak', initial: 'A', greeting: 'Pilih tontonan seru hari ini', subtitle: 'Kartun, lagu, dan cerita favorit dari channel yang sudah dipilih orang tua.' },
-  dewasa: { label: 'Dewasa', initial: 'D', greeting: 'Video terbaru untukmu', subtitle: 'Pantau unggahan terbaru dari semua channel pilihan dalam satu beranda.' }
-};
-
 const heroEl = document.getElementById('hero');
 const contentEl = document.getElementById('content');
 const chipsEl = document.getElementById('chips');
@@ -20,7 +14,6 @@ const modalClose = document.getElementById('modalClose');
 const playerFrame = document.getElementById('playerFrame');
 const nextListEl = document.getElementById('nextList');
 const nextBtn = document.getElementById('nextBtn');
-const modalFavoriteBtn = document.getElementById('modalFavorite');
 const openYoutubeLink = document.getElementById('openYoutube');
 const autoplayToggle = document.getElementById('autoplayToggle');
 const modalLayout = document.getElementById('modalLayout');
@@ -49,12 +42,7 @@ let heroTimer = null;
 let heroPaused = false;
 let lastFocusedElement = null;
 let loadSequence = 0;
-let favoriteCache = [];
 let historyCache = [];
-let profile = localStorage.getItem('yt_profile') || 'keluarga';
-if (!PROFILES[profile]) profile = 'keluarga';
-
-function profileKey(name) { return `yt_${name}_${profile}`; }
 function loadJSON(key, fallback) {
   try {
     const value = JSON.parse(localStorage.getItem(key) || 'null');
@@ -64,19 +52,18 @@ function loadJSON(key, fallback) {
 function saveJSON(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
-function getFavorites() {
-  const value = loadJSON(profileKey('favorites'), []);
-  return Array.isArray(value) ? value.filter(v => v && v.videoId) : [];
-}
 function getHistory() {
-  const value = loadJSON(profileKey('history'), []);
+  let value = loadJSON('yt_history', null);
+  if (!Array.isArray(value)) {
+    const oldProfile = localStorage.getItem('yt_profile') || 'keluarga';
+    value = loadJSON(`yt_history_${oldProfile}`, []);
+    if (Array.isArray(value) && value.length) saveJSON('yt_history', value);
+  }
   return Array.isArray(value) ? value.filter(v => v && v.videoId) : [];
 }
 function refreshLocalCaches() {
-  favoriteCache = getFavorites();
   historyCache = getHistory();
 }
-function isFavorite(videoId) { return favoriteCache.some(v => v.videoId === videoId); }
 function historyEntry(videoId) { return historyCache.find(v => v.videoId === videoId); }
 function activeChannelIds() { return new Set(channels.map(c => c.channelId)); }
 
@@ -136,7 +123,6 @@ function videoSnapshot(video) {
 }
 function findVideo(videoId) {
   return videos.find(v => v.videoId === videoId)
-    || favoriteCache.find(v => v.videoId === videoId)
     || historyCache.find(v => v.videoId === videoId)
     || null;
 }
@@ -156,7 +142,6 @@ function channelAvatarHtml(video) {
 }
 function cardHtml(video) {
   const color = channelColor(video.channelId);
-  const favorite = isFavorite(video.videoId);
   const history = historyEntry(video.videoId);
   const progress = history?.durationSeconds > 0
     ? Math.min(100, Math.max(0, (history.progressSeconds || 0) / history.durationSeconds * 100))
@@ -181,9 +166,6 @@ function cardHtml(video) {
           ${meta ? `<span class="card-meta">${escapeHtml(meta)}</span>` : ''}
         </span>
       </button>
-      <button class="favorite-btn ${favorite ? 'active' : ''}" type="button" data-favorite="${escapeAttr(video.videoId)}" aria-pressed="${favorite}" aria-label="${favorite ? 'Hapus dari favorit' : 'Simpan ke favorit'}: ${escapeAttr(video.title)}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 20.5S4 15.7 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.8-8 10.6-8 10.6Z"></path></svg>
-      </button>
     </article>`;
 }
 function sectionHtml({ kicker, title, description = '', body, seeAll = '' }) {
@@ -204,7 +186,6 @@ function renderChips() {
   const chips = [
     { id: 'all', label: 'Semua' },
     { id: 'latest', label: 'Terbaru' },
-    { id: 'favorites', label: 'Favorit' },
     ...channels.map(c => ({ id: c.channelId, label: c.name || c.channelId, color: channelColor(c.channelId) }))
   ];
   chipsEl.innerHTML = chips.map(chip => `
@@ -259,7 +240,6 @@ function renderHero() {
               <div class="hero-meta">${escapeHtml(meta)}</div>
               <div class="hero-actions">
                 <button class="btn btn-primary play-btn" type="button" data-open-video="${escapeAttr(video.videoId)}" ${index !== heroIndex ? 'tabindex="-1"' : ''}>▶ Putar sekarang</button>
-                <button class="btn" type="button" data-favorite="${escapeAttr(video.videoId)}" aria-pressed="${isFavorite(video.videoId)}" ${index !== heroIndex ? 'tabindex="-1"' : ''}>${isFavorite(video.videoId) ? '♥ Tersimpan' : '♡ Simpan favorit'}</button>
               </div>
             </div>
           </div>
@@ -283,14 +263,7 @@ function renderHero() {
 }
 function filteredVideos() {
   let list = videos;
-  if (activeFilter === 'favorites') {
-    const activeIds = activeChannelIds();
-    const visibleFavorites = favoriteCache.filter(v => activeIds.has(v.channelId));
-    const favoriteIds = new Set(visibleFavorites.map(v => v.videoId));
-    const catalogFavorites = videos.filter(v => favoriteIds.has(v.videoId));
-    const missingSnapshots = visibleFavorites.filter(v => !videos.some(item => item.videoId === v.videoId));
-    list = [...catalogFavorites, ...missingSnapshots];
-  } else if (activeFilter === 'latest') {
+  if (activeFilter === 'latest') {
     list = sortedVideos();
   } else if (activeFilter !== 'all') {
     list = videos.filter(v => v.channelId === activeFilter);
@@ -312,9 +285,6 @@ function renderResults() {
   if (!query && activeFilter === 'latest') {
     title = 'Terbaru dari semua channel';
     description = 'Diurutkan dari unggahan paling baru yang berhasil dibaca.';
-  } else if (!query && activeFilter === 'favorites') {
-    title = `Favorit profil ${PROFILES[profile].label}`;
-    description = 'Video yang kamu simpan dengan tombol hati.';
   } else if (!query && activeFilter !== 'all') {
     const channel = channels.find(c => c.channelId === activeFilter);
     title = channel?.name || 'Video channel';
@@ -324,10 +294,8 @@ function renderResults() {
   }
   if (!list.length) {
     contentEl.innerHTML = emptyHtml(
-      activeFilter === 'favorites' && !query ? 'Belum ada favorit' : 'Tidak ada video yang cocok',
-      activeFilter === 'favorites' && !query
-        ? 'Tekan tombol hati pada kartu video untuk menyimpannya di sini.'
-        : 'Coba kata kunci lain atau bersihkan filter yang aktif.',
+      'Tidak ada video yang cocok',
+      'Coba kata kunci lain atau bersihkan filter yang aktif.',
       '<button class="btn btn-primary" type="button" data-clear-filters>Bersihkan filter</button>'
     );
     return;
@@ -349,7 +317,7 @@ function renderHome() {
 
   if (history.length) {
     html += sectionHtml({
-      kicker: 'Riwayat profil ini',
+      kicker: 'Riwayat',
       title: 'Lanjut menonton',
       description: 'Posisi terakhir tersimpan di browser ini.',
       body: `<div class="rail">${history.map(cardHtml).join('')}</div>`
@@ -392,9 +360,7 @@ function render() {
   const active = document.activeElement;
   const focusSelector = active?.dataset?.filter
     ? `[data-filter="${CSS.escape(active.dataset.filter)}"]`
-    : active?.dataset?.favorite
-      ? `[data-favorite="${CSS.escape(active.dataset.favorite)}"]`
-      : active?.dataset?.openVideo
+    : active?.dataset?.openVideo
         ? `[data-open-video="${CSS.escape(active.dataset.openVideo)}"]`
         : active?.hasAttribute?.('data-load-more')
           ? '[data-load-more]'
@@ -404,8 +370,7 @@ function render() {
   catalogSummary.textContent = videos.length ? `${videos.length} video dari ${channels.length} channel aktif` : '';
   document.querySelectorAll('[data-nav]').forEach(btn => {
     btn.classList.toggle('active',
-      (btn.dataset.nav === 'home' && activeFilter === 'all' && !query) ||
-      (btn.dataset.nav === 'favorites' && activeFilter === 'favorites'));
+      (btn.dataset.nav === 'home' && activeFilter === 'all' && !query));
   });
   if (!channels.length) {
     contentEl.innerHTML = emptyHtml(
@@ -551,19 +516,6 @@ function startRefresh() {
   }, 30 * 60 * 1000);
 }
 
-function toggleFavorite(videoId) {
-  const video = findVideo(videoId);
-  if (!video) return;
-  const favorites = getFavorites();
-  const exists = favorites.some(v => v.videoId === videoId);
-  const next = exists
-    ? favorites.filter(v => v.videoId !== videoId)
-    : [videoSnapshot(video), ...favorites];
-  saveJSON(profileKey('favorites'), next);
-  refreshLocalCaches();
-  render();
-  updateModalFavorite();
-}
 function saveHistory(video, progressSeconds = null, durationSeconds = null, completed = false) {
   const history = getHistory();
   const previous = history.find(v => v.videoId === video.videoId) || {};
@@ -574,7 +526,7 @@ function saveHistory(video, progressSeconds = null, durationSeconds = null, comp
     completed: Boolean(completed),
     lastWatched: new Date().toISOString()
   };
-  saveJSON(profileKey('history'), [entry, ...history.filter(v => v.videoId !== video.videoId)].slice(0, 40));
+  saveJSON('yt_history', [entry, ...history.filter(v => v.videoId !== video.videoId)].slice(0, 40));
   refreshLocalCaches();
 }
 function buildNextQueue(video) {
@@ -627,12 +579,6 @@ function renderNextList() {
     </button>`).join('')
     : '<p>Tidak ada video berikutnya.</p>';
   nextBtn.disabled = !nextQueue.length;
-}
-function updateModalFavorite() {
-  if (!currentVideo) return;
-  const favorite = isFavorite(currentVideo.videoId);
-  modalFavoriteBtn.textContent = favorite ? '♥ Tersimpan' : '♡ Favorit';
-  modalFavoriteBtn.setAttribute('aria-pressed', String(favorite));
 }
 function loadYouTubeApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
@@ -707,7 +653,6 @@ function openPlayer(video, options = {}) {
   nextQueue = buildNextQueue(video);
   modalTitle.textContent = video.title;
   openYoutubeLink.href = video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
-  updateModalFavorite();
   hideNextColumn();
   renderNextList();
 
@@ -772,15 +717,6 @@ function clearFilters() {
 function scrollBehavior() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
-function updateProfileUI() {
-  const p = PROFILES[profile];
-  document.getElementById('profileAvatar').textContent = p.initial;
-  document.getElementById('profileName').textContent = p.label;
-  document.querySelectorAll('[data-profile]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.profile === profile);
-  });
-}
-
 chipsEl.addEventListener('click', event => {
   const chip = event.target.closest('[data-filter]');
   if (chip) setFilter(chip.dataset.filter);
@@ -812,12 +748,6 @@ document.addEventListener('click', event => {
     renderHero();
     return;
   }
-  const favoriteBtn = event.target.closest('[data-favorite]');
-  if (favoriteBtn) {
-    event.preventDefault();
-    toggleFavorite(favoriteBtn.dataset.favorite);
-    return;
-  }
   const openBtn = event.target.closest('[data-open-video]');
   if (openBtn) {
     openPlayer(findVideo(openBtn.dataset.openVideo));
@@ -847,19 +777,9 @@ document.addEventListener('error', event => {
     img.outerHTML = '<span class="placeholder-img" aria-hidden="true">▶</span>';
   }
 }, true);
-document.querySelectorAll('[data-profile]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    profile = btn.dataset.profile;
-    localStorage.setItem('yt_profile', profile);
-    document.getElementById('profileMenu').removeAttribute('open');
-    updateProfileUI();
-    render();
-  });
-});
 document.querySelectorAll('[data-nav]').forEach(btn => {
   btn.addEventListener('click', () => {
     if (btn.dataset.nav === 'home') clearFilters();
-    if (btn.dataset.nav === 'favorites') setFilter('favorites');
     if (btn.dataset.nav === 'search') {
       window.scrollTo({ top: 0, behavior: scrollBehavior() });
       setTimeout(() => searchInput.focus(), 250);
@@ -901,9 +821,6 @@ nextListEl.addEventListener('click', event => {
   const item = event.target.closest('[data-next-video]');
   if (item) openPlayer(findVideo(item.dataset.nextVideo));
 });
-modalFavoriteBtn.addEventListener('click', () => {
-  if (currentVideo) toggleFavorite(currentVideo.videoId);
-});
 autoplayToggle.checked = localStorage.getItem('yt_autoplay_next') !== '0';
 autoplayToggle.addEventListener('change', () => {
   localStorage.setItem('yt_autoplay_next', autoplayToggle.checked ? '1' : '0');
@@ -911,7 +828,6 @@ autoplayToggle.addEventListener('change', () => {
 });
 window.addEventListener('beforeunload', () => captureProgress(false));
 
-updateProfileUI();
 loadAllVideos();
 startRefresh();
 

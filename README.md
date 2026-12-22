@@ -1,7 +1,7 @@
 # YT Keluarga
 
 Beranda video YouTube pilihan keluarga: beberapa channel dalam satu
-katalog, tanpa Shorts, dengan pencarian, filter, favorit, riwayat,
+katalog, tanpa Shorts, dengan pencarian, filter, riwayat,
 dan player Berikutnya.
 
 Proyek ini adalah racikan ulang YTRSS sebagai codebase bersih satu
@@ -12,11 +12,11 @@ sumber untuk Cloudflare Pages.
 - Enam channel anak bawaan terisi pada kunjungan pertama.
 - Tambah channel via `@handle`, URL channel, atau channel ID.
 - Aktif/nonaktifkan channel sementara tanpa menghapusnya.
-- Profil tampilan Keluarga, Anak, dan Dewasa.
+- Slide video terbaru dari tiap channel aktif.
 - Hero Pilihan Hari Ini, Lanjut Menonton, Terbaru campuran, dan
   rail horizontal per channel.
 - Pencarian dan filter channel.
-- Favorit dan riwayat terpisah per profil, tersimpan di localStorage.
+- Riwayat menonton tersimpan di localStorage.
 - Player modal dengan daftar Berikutnya, autoplay opsional, dan
   resume posisi terakhir.
 - Kartu video dengan durasi, views, waktu unggah, dan warna channel.
@@ -104,7 +104,6 @@ dikembalikan dan kegagalannya dicantumkan di `errors`.
 ## Data lokal
 
 - `yt_channels`: daftar channel, kompatibel dengan YTRSS lama.
-- `yt_profile`: profil aktif.
-- `yt_favorites_<profil>`: favorit per profil.
-- `yt_history_<profil>`: riwayat dan posisi menonton per profil.
+- `yt_history`: riwayat dan posisi menonton.
+- `yt_defaults_version`: versi channel bawaan yang sudah ditanam.
 - `yt_catalog_cache`: katalog terakhir yang berhasil dimuat.

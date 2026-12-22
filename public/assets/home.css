@@ -81,29 +81,6 @@
   }
   .search-wrap.has-query .clear-search { display: block; }
   .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-  .profile-menu { position: relative; }
-  .profile-menu summary {
-    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 9px;
-    padding: 6px 12px 6px 6px; border: 1px solid var(--line); border-radius: 999px;
-    background: rgba(255,255,255,.06); font-weight: 800; font-size: 13px;
-  }
-  .profile-menu summary::-webkit-details-marker { display: none; }
-  .profile-avatar {
-    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--yellow), var(--coral)); color: #27152c;
-    font-weight: 900;
-  }
-  .profile-options {
-    position: absolute; right: 0; top: calc(100% + 10px); width: 220px;
-    background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px;
-    padding: 8px; box-shadow: var(--shadow);
-  }
-  .profile-options p { padding: 8px 10px; color: var(--muted-2); font-size: 12px; line-height: 1.45; }
-  .profile-option {
-    width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
-    padding: 11px 10px; border-radius: 12px; font-weight: 700;
-  }
-  .profile-option:hover, .profile-option.active { background: rgba(255,255,255,.09); }
   .btn {
     min-height: 44px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px;
     cursor: pointer; font-size: 13px; font-weight: 800; text-decoration: none;
@@ -256,15 +233,6 @@
     min-height: 2.9em;
   }
   .card-meta { display: block; margin-top: 8px; color: var(--muted-2); font-size: 12px; font-weight: 700; line-height: 1.45; }
-  .favorite-btn {
-    position: absolute; z-index: 4; top: 14px; right: 12px;
-    width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
-    background: rgba(18,16,31,.72); backdrop-filter: blur(8px); cursor: pointer;
-    display: grid; place-items: center; color: #fff;
-  }
-  .favorite-btn svg { width: 19px; height: 19px; }
-  .favorite-btn.active { background: var(--coral); border-color: transparent; }
-  .favorite-btn.active svg { fill: currentColor; }
   .placeholder-img {
     width: 100%; height: 100%; display: grid; place-items: center;
     background: linear-gradient(135deg, var(--surface-3), var(--surface));
@@ -372,8 +340,6 @@
     .brand-icon { width: 42px; height: 42px; border-radius: 14px; }
     .brand-text strong { font-size: 17px; }
     .brand-text span { display: none; }
-    .profile-menu summary span:last-child { display: none; }
-    .profile-menu summary { padding-right: 6px; }
     .manage-label { display: none; }
     .page { padding: 18px 14px 104px; }
     .hero { min-height: 460px; border-radius: 24px; }
@@ -388,7 +354,6 @@
     .card-info { padding: 12px; }
     .card-title { font-size: 13px; min-height: 2.9em; }
     .channel-avatar { width: 25px; height: 25px; font-size: 10px; }
-    .favorite-btn { width: 44px; height: 44px; top: 10px; right: 9px; }
     .section { margin-top: 28px; }
     .modal-overlay { padding: 0; }
      .modal { position: relative; min-height: 100%; border-radius: 0; border-inline: 0; }
@@ -398,7 +363,7 @@
     .autoplay-control { margin-left: 0; }
     .bottom-nav {
       position: fixed; z-index: 200; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
       padding: 7px; border-radius: 24px; background: rgba(29,25,48,.94);
       border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(16px);
     }

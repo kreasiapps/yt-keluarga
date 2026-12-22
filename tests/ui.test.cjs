@@ -25,6 +25,8 @@ async function testIndex() {
     pretendToBeVisual: true,
     beforeParse(window) {
       window.localStorage.setItem('yt_channels', JSON.stringify(channels));
+      window.localStorage.setItem('yt_defaults_version', '2');
+      window.localStorage.setItem('yt_defaults_version', '2');
       window.localStorage.setItem('yt_history_keluarga', JSON.stringify([{ ...videos[0], channelName: 'Riko The Series', progressSeconds: 120, durationSeconds: 635, completed: false }]));
       window.fetch = async url => {
         assert.match(String(url), /channelId=UC_RIKO/);
@@ -59,7 +61,10 @@ async function testIndex() {
   assert.match(document.body.textContent, /10:35/);
   assert.match(document.body.textContent, /2 hari yang lalu/);
   assert.ok(document.querySelector('.progress-fill'));
-  assert.equal(document.querySelectorAll('.chip').length, 5);
+  assert.equal(document.querySelectorAll('.chip').length, 4);
+  assert.equal(document.querySelector('[data-profile]'), null);
+  assert.equal(document.querySelector('[data-favorite]'), null);
+  assert.doesNotMatch(document.body.textContent, /Favorit/);
 
   const search = document.getElementById('searchInput');
   search.value = 'roket';
@@ -75,17 +80,6 @@ async function testIndex() {
   await sleep(20);
   assert.match(document.querySelector('#content').textContent, /Tayo Pergi ke Taman/);
   assert.doesNotMatch(document.querySelector('#content').textContent, /Riko Belajar Roket/);
-
-  document.querySelector('[data-filter="all"]').click();
-  await sleep(20);
-  const favorite = document.querySelector('[data-favorite="v1"]');
-  favorite.click();
-  await sleep(20);
-  assert.equal(JSON.parse(window.localStorage.getItem('yt_favorites_keluarga')).length, 1);
-  document.querySelector('[data-filter="favorites"]').click();
-  await sleep(20);
-  assert.match(document.querySelector('#content').textContent, /Favorit profil Keluarga/);
-  assert.match(document.querySelector('#content').textContent, /Riko Belajar Roket/);
 
   document.querySelector('[data-filter="all"]').click();
   await sleep(20);
@@ -115,13 +109,6 @@ async function testIndex() {
   await sleep(20);
   assert.equal(document.getElementById('modalOverlay').hidden, true);
 
-  document.querySelector('[data-profile="anak"]').click();
-  await sleep(20);
-  assert.equal(window.localStorage.getItem('yt_profile'), 'anak');
-  assert.ok(document.querySelector('.hero-slide.active h1'));
-  document.querySelector('[data-filter="favorites"]').click();
-  await sleep(20);
-  assert.match(document.querySelector('#content').textContent, /Belum ada favorit/);
 
   window.close();
   console.log('index UI tests passed');
@@ -141,6 +128,7 @@ async function testManage() {
     pretendToBeVisual: true,
     beforeParse(window) {
       window.localStorage.setItem('yt_channels', JSON.stringify(channels));
+      window.localStorage.setItem('yt_defaults_version', '2');
       window.confirm = () => true;
       window.fetch = async url => {
         assert.match(String(url), /\/api\/resolve\?handle=%40Baru/);
@@ -188,11 +176,21 @@ function testDefaultChannels() {
   const fresh = new JSDOM(`<!doctype html><script>${script}</script>`, { url: 'https://yt.budijoi.biz.id/', runScripts: 'dangerously' });
   fresh.window.ensureDefaultChannels();
   const seeded = JSON.parse(fresh.window.localStorage.getItem('yt_channels'));
-  assert.equal(seeded.length, 6);
+  assert.equal(seeded.length, 11);
+  assert.ok(seeded.some(c => c.name === 'Bing Bahasa Indonesia'));
+  assert.ok(seeded.some(c => c.name === 'Blippi Bahasa Indonesia'));
   assert.equal(seeded[0].name, 'Riko The Series');
   fresh.window.localStorage.setItem('yt_channels', '[]');
+  fresh.window.localStorage.removeItem('yt_defaults_version');
   fresh.window.ensureDefaultChannels();
   assert.equal(fresh.window.localStorage.getItem('yt_channels'), '[]');
+  fresh.window.localStorage.setItem('yt_channels', JSON.stringify([{ channelId: 'UC_CUSTOM', name: 'Custom', enabled: true }]));
+  fresh.window.localStorage.removeItem('yt_defaults_version');
+  fresh.window.ensureDefaultChannels();
+  const migrated = JSON.parse(fresh.window.localStorage.getItem('yt_channels'));
+  assert.equal(migrated.length, 6);
+  assert.equal(migrated[0].name, 'Custom');
+  assert.ok(migrated.some(c => c.name === 'CoComelon Bahasa Indonesia'));
   fresh.window.close();
   console.log('default channel tests passed');
 }
