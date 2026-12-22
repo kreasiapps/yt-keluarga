@@ -10,11 +10,20 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 class CardAdapter(
-    private val videos: List<Video>,
+    initialVideos: List<Video>,
     private val imageLoader: ImageLoader,
     private val onFocus: (Video) -> Unit,
-    private val onClick: (Video) -> Unit
+    private val onClick: (Video) -> Unit,
+    private val gridMode: Boolean = false
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
+
+    private val videos = initialVideos.toMutableList()
+
+    fun appendMore(more: List<Video>) {
+        val start = videos.size
+        videos.addAll(more)
+        notifyItemRangeInserted(start, more.size)
+    }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val thumb: ImageView = view.findViewById(R.id.thumb)
@@ -26,6 +35,16 @@ class CardAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.card_video, parent, false)
+        if (gridMode) {
+            val density = parent.context.resources.displayMetrics.density
+            view.layoutParams = RecyclerView.LayoutParams(
+                RecyclerView.LayoutParams.MATCH_PARENT,
+                RecyclerView.LayoutParams.WRAP_CONTENT
+            ).apply {
+                val margin = (10 * density).toInt()
+                setMargins(margin, margin, margin, margin)
+            }
+        }
         return Holder(view)
     }
 

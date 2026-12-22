@@ -150,8 +150,11 @@ class PlayerActivity : Activity() {
                       origin: 'https://yt.budijoi.biz.id'
                     },
                     events: {
-                      onReady: function(e) { e.target.playVideo(); },
+                      onReady: function(e) { try { e.target.setPlaybackQuality('medium'); } catch (_) {} e.target.playVideo(); },
                       onStateChange: function(e) {
+                        if (e.data === YT.PlayerState.PLAYING) {
+                          try { e.target.setPlaybackQuality('medium'); } catch (_) {}
+                        }
                         if (e.data === YT.PlayerState.ENDED && window.AndroidPlayer) {
                           AndroidPlayer.onEnded();
                         }
@@ -162,7 +165,7 @@ class PlayerActivity : Activity() {
                 function ytPlay() { if (player && player.playVideo) player.playVideo(); }
                 function ytPause() { if (player && player.pauseVideo) player.pauseVideo(); }
                 function ytLoad(id) {
-                  if (player && player.loadVideoById) player.loadVideoById(id);
+                  if (player && player.loadVideoById) player.loadVideoById({videoId: id, suggestedQuality: 'medium'});
                 }
                 function ytSeekBy(sec) {
                   if (player && player.getCurrentTime) {

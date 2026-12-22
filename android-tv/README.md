@@ -1,10 +1,10 @@
-# YT Keluarga TV v0.5
+# YT Keluarga TV v0.6
 
 Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 (`https://yt.budijoi.biz.id`). Dibuat untuk Smart TV Android RAM kecil
 (uji target: Hisense Android 11, RAM 1 GB).
 
-## Fitur v0.5
+## Fitur v0.6
 
 - Beranda native (Kotlin + RecyclerView), bukan WebView: baris horizontal
   per channel untuk 22 channel bawaan (Riko The Series, Tayo Bus Kecil,
@@ -35,7 +35,7 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 
 ### Lewat USB
 
-1. Salin `yt-keluarga-tv-v0.5.apk` ke flashdisk.
+1. Salin `yt-keluarga-tv-v0.6.apk` ke flashdisk.
 2. Colokkan ke TV, buka aplikasi File Manager di TV.
 3. Pilih file APK, izinkan "install dari sumber tidak dikenal" bila diminta,
    lalu Install.
@@ -47,7 +47,7 @@ Aktifkan Developer Options + USB/Wireless debugging di TV, lalu:
 
 ```bash
 adb connect <IP-TV>:5555
-adb install -r yt-keluarga-tv-v0.5.apk
+adb install -r yt-keluarga-tv-v0.6.apk
 ```
 
 ## Build dari source
@@ -64,11 +64,11 @@ export ANDROID_HOME=/path/ke/android-sdk
 Atau pakai script `build-apk.sh` yang memakai toolchain lokal
 `~/workspace/android-toolchain` bila tersedia.
 
-Catatan: APK v0.5 adalah build debug (ditandatangani kunci debug) agar mudah
+Catatan: APK v0.6 adalah build debug (ditandatangani kunci debug) agar mudah
 di-sideload. Untuk rilis publik berikutnya, buat keystore rilis sendiri dan
 jangan pernah commit keystore/password ke repo.
 
-## Batasan v0.5
+## Batasan v0.6
 
 - Belum ada pencarian di TV. Atur Channel tersedia di APK: tambah lewat
   @handle/tautan/channel ID (rule blokir channel musik berlaku), hapus,

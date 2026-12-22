@@ -25,6 +25,7 @@ class ChannelActivity : Activity() {
     private var shown = 0
     private var continuation: String = ""
     private var loading = false
+    private var adapter: CardAdapter? = null
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -38,7 +39,7 @@ class ChannelActivity : Activity() {
         status = findViewById(R.id.channelStatus)
         grid = findViewById(R.id.channelGrid)
         showMore = findViewById(R.id.showMoreButton)
-        grid.layoutManager = GridLayoutManager(this, 4)
+        grid.layoutManager = GridLayoutManager(this, 3)
         grid.itemAnimator = null
         repository = CatalogRepository(this)
         showMore.setOnClickListener { showMore() }
@@ -65,8 +66,9 @@ class ChannelActivity : Activity() {
                     val known = videos.map { it.videoId }.toHashSet()
                     videos.addAll(page.filter { known.add(it.videoId) })
                     continuation = next
+                    val previousShown = shown
                     shown = minOf(shown + PAGE_SIZE, videos.size)
-                    render(focusFirst = first)
+                    render(focusFirst = first, focusPosition = previousShown)
                 }
             } catch (_: Exception) {
                 main.post {
@@ -85,28 +87,38 @@ class ChannelActivity : Activity() {
 
     private fun showMore() {
         if (shown < videos.size) {
+            val previousShown = shown
             shown = minOf(shown + PAGE_SIZE, videos.size)
-            render(focusFirst = false)
+            render(focusFirst = false, focusPosition = previousShown)
         } else if (continuation.isNotBlank()) {
             loadNextPage()
         }
     }
 
-    private fun render(focusFirst: Boolean) {
+    private fun render(focusFirst: Boolean, focusPosition: Int = 0) {
         status.text = "Menampilkan $shown video terbaru • OK untuk putar, Back untuk kembali"
-        grid.adapter = CardAdapter(
-            videos = videos.take(shown),
-            imageLoader = ImageLoader(this),
-            onFocus = {},
-            onClick = { video -> openPlayer(video) }
-        )
+        val current = adapter
+        if (current == null) {
+            adapter = CardAdapter(
+                initialVideos = videos.take(shown),
+                imageLoader = ImageLoader(this),
+                onFocus = {},
+                onClick = { video -> openPlayer(video) },
+                gridMode = true
+            )
+            grid.adapter = adapter
+        } else {
+            current.appendMore(videos.subList(focusPosition, shown))
+        }
         val hasMore = shown < videos.size || continuation.isNotBlank()
         showMore.visibility = if (hasMore) View.VISIBLE else View.GONE
         showMore.isEnabled = true
         showMore.text = "Tampilkan Video Lain"
-        if (focusFirst) {
+        val target = if (focusFirst) 0 else focusPosition
+        grid.post {
+            grid.scrollToPosition(target)
             grid.post {
-                grid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+                grid.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus()
             }
         }
     }
