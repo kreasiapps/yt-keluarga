@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { onRequest } from '../functions/api/videos.js';
+import { isMusicChannel } from '../functions/api/resolve.js';
 
 const data = {
   contents: {
@@ -74,3 +75,11 @@ assert.equal(payload.videos[0].publishedText, '2 hari yang lalu');
 assert.ok(payload.videos[0].published);
 assert.equal(payload.videos[0].channelAvatar, 'https://example.com/avatar.jpg');
 console.log('Cloudflare backend tests passed');
+
+assert.equal(isMusicChannel('Trending Musik Indonesia', '@trendingmusik', ''), true);
+assert.equal(isMusicChannel('Dangdut Koplo Official', '@dangdutkoplo', ''), true);
+assert.equal(isMusicChannel('Some Artist - Topic', '', ''), true);
+assert.equal(isMusicChannel('CoComelon Bahasa Indonesia - Lagu Anak Anak', '@cocomelonindonesia', 'lagu anak'), false);
+assert.equal(isMusicChannel('Riko The Series', '@rikotheseries', 'kartun anak'), false);
+assert.equal(isMusicChannel('Gadgetin', '@gadgetin', 'review gadget'), false);
+console.log('music channel rule tests passed');

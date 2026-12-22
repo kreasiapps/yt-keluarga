@@ -131,6 +131,9 @@ async function testManage() {
       window.localStorage.setItem('yt_defaults_version', '2');
       window.confirm = () => true;
       window.fetch = async url => {
+        if (String(url).includes('%40MusikHits')) {
+          return { ok: true, json: async () => ({ channelId: 'UC_MUSIK', name: 'Musik Hits Indonesia' }) };
+        }
         assert.match(String(url), /\/api\/resolve\?handle=%40Baru/);
         return { ok: true, json: async () => ({ channelId: 'UC_BARU', name: 'Channel Baru' }) };
       };
@@ -163,6 +166,12 @@ async function testManage() {
   assert.equal(saved.length, 3);
   assert.equal(saved[2].name, 'Channel Baru');
   assert.equal(saved[2].enabled, true);
+
+  input.value = 'https://youtube.com/@MusikHits';
+  document.getElementById('addBtn').click();
+  await sleep(30);
+  assert.match(document.getElementById('errorMsg').textContent, /Channel musik tidak bisa ditambahkan/);
+  assert.equal(JSON.parse(window.localStorage.getItem('yt_channels')).length, 3);
 
   document.querySelector('[data-remove="2"]').click();
   await sleep(20);

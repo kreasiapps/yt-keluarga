@@ -41,6 +41,13 @@ function escapeAttr(text) { return escapeHtml(text).replace(/"/g, '&quot;'); }
 function initials(name) {
   return String(name || '?').trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase() || '?';
 }
+const KIDS_SIGNALS = /\b(anak|kids?|kartun|nursery|balita|baby|children|toddler|preschool|cerita anak|lagu anak|dongeng)\b/i;
+const MUSIC_SIGNALS = /(\b(music|musik|records?|vevo|dangdut|koplo|karaoke|lyrics?|official audio|official music|label musik|music label|top hits|lagu hits|hits terbaru|playlist lagu|lirik lagu|dj remix|remix|cover lagu|akustik|acoustic cover)\b|-\s*topic\s*$)/i;
+function isMusicChannel(name = '', handle = '') {
+  const text = `${name} ${handle}`;
+  if (KIDS_SIGNALS.test(text)) return false;
+  return MUSIC_SIGNALS.test(text);
+}
 function parseInput(input) {
   input = input.trim();
   const channelMatch = input.match(/(?:https?:\/\/)?(?:www\.)?youtube\.com\/channel\/(UC[\w-]+)/i);
@@ -127,7 +134,16 @@ async function addChannel() {
     } else {
       channelId = parsed.value;
       handle = channelId;
-      name = channelId;
+      const res = await fetch('/api/resolve?channelId=' + encodeURIComponent(channelId), {
+        headers: { 'Accept': 'application/json' }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || 'Channel tidak ditemukan.');
+      name = data.name || channelId;
+    }
+    if (isMusicChannel(name, handle)) {
+      showError('Channel musik tidak bisa ditambahkan ke YT Keluarga.');
+      return;
     }
 
     const channels = getChannels();
