@@ -68,7 +68,18 @@ object Channels {
         Channel("UCIOO268dRFA8Gae-ksXrpvw", "Blippi Bahasa Indonesia", "@blippiindonesia"),
         Channel("UCmvt6nTpB0nOEtfZY1Jgp2g", "CoComelon Bahasa Indonesia", "@cocomelonindonesia"),
         Channel("UC5v3gjCQLFeg8eBXO7ShdpQ", "BabyBus Bahasa Indonesia", "@babybusid"),
-        Channel("UCquOMvfK0_hglTuZPQE41Wg", "Bebefinn Bahasa Indonesia", "@bebefinn_indonesian")
+        Channel("UCquOMvfK0_hglTuZPQE41Wg", "Bebefinn Bahasa Indonesia", "@bebefinn_indonesian"),
+        Channel("UC60XwJDq4DYtJR8CkAEeHkQ", "Chibi Maruko-chan Bahasa Indonesia", "@chibimarukochanbahasaindonesia"),
+        Channel("UCWcQVPJRhv-DQgcbe7KPYig", "Hello Jadoo Bahasa Indonesia", "@HelloJadooBahasaIndonesia"),
+        Channel("UCDRCl6JTjDKjyquagRWrkgA", "My Little Pony Bahasa Indonesia", "@MyLittlePonybahasaIndonesia"),
+        Channel("UC_xQFGYS4Z2XBZWyxpCEhRQ", "Morphle Bahasa Indonesia", "@MorphleIndonesia"),
+        Channel("UCspf01JoMIh7EhM8csz8I8w", "Smurf Bahasa Indonesia", "@SmurfIndonesia"),
+        Channel("UCkhrIdBSuQCNSZxIqdLl_lA", "PAW Patrol Bahasa Indonesia", "@PAWPatrolBahasaIndonesia"),
+        Channel("UCwUIUzXUI8wN1TA1cER_SLw", "Super Truck Bahasa Indonesia", "@SuperTruck_Indonesia"),
+        Channel("UCpKXcNQAoM_j4hlt4dDvDdQ", "Teletubbies Bahasa Indonesia", "@TeletubbiesIndonesiaWildBrain"),
+        Channel("UC4aA3ynqA-96tIFzyx3SRZg", "Robocar POLI Bahasa Indonesia", "@robocarpoli_indonesia"),
+        Channel("UCeTiv6LoXfTgnzrIzsIXZvA", "MNC Animation", "@MNCAnimation"),
+        Channel("UC0hukdG_9v876cFbk_bMNZA", "ARPO Bahasa Indonesia", "@ARPOIndonesia")
     )
 }
 
@@ -101,8 +112,8 @@ object ChannelStore {
     private const val KEY = "channels"
 
     fun load(context: Context): List<Channel> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null) ?: return Channels.DEFAULT
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY, null) ?: return Channels.DEFAULT
         return try {
             val arr = JSONArray(raw)
             val list = (0 until arr.length()).mapNotNull { i ->
@@ -114,7 +125,15 @@ object ChannelStore {
                     o.optString("handle").ifBlank { id }
                 )
             }
-            if (list.isEmpty()) Channels.DEFAULT else list
+            if (list.isEmpty()) {
+                Channels.DEFAULT
+            } else if (prefs.getInt("defaults_version", 1) < 2) {
+                val known = list.map { it.id }.toHashSet()
+                val merged = list + Channels.DEFAULT.filter { known.add(it.id) }
+                save(context, merged)
+                prefs.edit().putInt("defaults_version", 2).apply()
+                merged
+            } else list
         } catch (_: Exception) {
             Channels.DEFAULT
         }
@@ -180,6 +199,40 @@ class CatalogRepository(private val context: Context) {
                 // Cache gagal tidak menggagalkan katalog.
             }
             return text
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Satu halaman video channel, terbaru ke lama. Panggil dari background thread. */
+    fun fetchChannelPage(channelId: String, continuation: String = ""): Pair<List<Video>, String> {
+        var query = "channelId=" + URLEncoder.encode(channelId, "UTF-8")
+        if (continuation.isNotBlank()) {
+            query += "&continuation=" + URLEncoder.encode(continuation, "UTF-8")
+        }
+        val conn = URL("$API_BASE?$query").openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 20_000
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Accept-Encoding", "gzip")
+            conn.setRequestProperty("User-Agent", "YTKeluargaTV/0.4 (Android TV)")
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            val raw = if (conn.contentEncoding?.contains("gzip", true) == true) {
+                GZIPInputStream(conn.inputStream)
+            } else conn.inputStream
+            val text = raw.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val root = JSONObject(text)
+            val arr = root.optJSONArray("videos") ?: JSONArray()
+            val channelName = ChannelStore.load(context)
+                .firstOrNull { it.id == channelId }?.name ?: ""
+            val videos = (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { Video.fromJson(it, channelName) }
+            }
+            val next = root.optJSONObject("continuations")?.optString(channelId).orEmpty()
+            return videos to next
         } finally {
             conn.disconnect()
         }

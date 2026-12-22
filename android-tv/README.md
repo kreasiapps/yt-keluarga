@@ -7,7 +7,7 @@ Aplikasi Android TV native ringan untuk katalog video anak YT Keluarga
 ## Fitur v0.4
 
 - Beranda native (Kotlin + RecyclerView), bukan WebView: baris horizontal
-  per channel untuk 11 channel bawaan (Riko The Series, Tayo Bus Kecil,
+  per channel untuk 22 channel bawaan (Riko The Series, Tayo Bus Kecil,
   BaLiTa, Kepala Polisi Labrador, Talking Tom, Dunia Budi Roblox,
   Bing, Blippi, CoComelon, BabyBus, dan Bebefinn Bahasa Indonesia).
 - Tombol **Lihat Semua** di tiap baris channel membuka halaman grid
@@ -72,7 +72,7 @@ jangan pernah commit keystore/password ke repo.
 
 - Belum ada pencarian di TV. Atur Channel tersedia di APK: tambah lewat
   @handle/tautan/channel ID (rule blokir channel musik berlaku), hapus,
-  dan reset ke 11 channel bawaan.
+  dan reset ke 22 channel bawaan.
 - Lanjut Menonton belum menyimpan posisi/progress, hanya daftar terakhir.
 - Kualitas video mengikuti player YouTube; belum ada pilihan kualitas manual.
 - Tanpa profil dan favorit, sama seperti web.

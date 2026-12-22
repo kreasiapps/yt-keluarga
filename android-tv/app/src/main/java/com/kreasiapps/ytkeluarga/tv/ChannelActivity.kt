@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -15,10 +17,14 @@ import java.util.concurrent.Executors
 class ChannelActivity : Activity() {
     private lateinit var grid: RecyclerView
     private lateinit var status: TextView
+    private lateinit var showMore: Button
     private lateinit var repository: CatalogRepository
     private var channelId: String = ""
     private var channelName: String = ""
-    private var videos: List<Video> = emptyList()
+    private val videos = mutableListOf<Video>()
+    private var shown = 0
+    private var continuation: String = ""
+    private var loading = false
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -31,23 +37,13 @@ class ChannelActivity : Activity() {
         findViewById<TextView>(R.id.channelTitle).text = channelName
         status = findViewById(R.id.channelStatus)
         grid = findViewById(R.id.channelGrid)
+        showMore = findViewById(R.id.showMoreButton)
         grid.layoutManager = GridLayoutManager(this, 4)
         grid.itemAnimator = null
         repository = CatalogRepository(this)
-        repository.cachedJson()?.let { show(it) }
-        if (videos.isEmpty()) status.text = "Memuat video…"
-        executor.execute {
-            try {
-                val json = repository.fetchJson()
-                main.post { show(json) }
-            } catch (_: Exception) {
-                main.post {
-                    if (videos.isEmpty()) {
-                        status.text = "Video tidak bisa dimuat. Periksa koneksi TV, lalu Back dan coba lagi."
-                    }
-                }
-            }
-        }
+        showMore.setOnClickListener { showMore() }
+        status.text = "Memuat video terbaru…"
+        loadNextPage(first = true)
     }
 
     override fun onDestroy() {
@@ -55,22 +51,63 @@ class ChannelActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun show(json: String) {
-        val rows = try {
-            CatalogParser.parse(json, ChannelStore.load(this))
-        } catch (_: Exception) {
-            emptyList()
+    private fun loadNextPage(first: Boolean = false) {
+        if (loading) return
+        loading = true
+        showMore.isEnabled = false
+        if (!first) showMore.text = "Memuat…"
+        val token = continuation
+        executor.execute {
+            try {
+                val (page, next) = repository.fetchChannelPage(channelId, token)
+                main.post {
+                    loading = false
+                    val known = videos.map { it.videoId }.toHashSet()
+                    videos.addAll(page.filter { known.add(it.videoId) })
+                    continuation = next
+                    shown = minOf(shown + PAGE_SIZE, videos.size)
+                    render(focusFirst = first)
+                }
+            } catch (_: Exception) {
+                main.post {
+                    loading = false
+                    showMore.isEnabled = true
+                    showMore.text = "Tampilkan Video Lain"
+                    status.text = if (videos.isEmpty()) {
+                        "Video tidak bisa dimuat. Periksa koneksi TV, lalu Back dan coba lagi."
+                    } else {
+                        "Gagal memuat video lain. Tekan Tampilkan Video Lain untuk coba lagi."
+                    }
+                }
+            }
         }
-        videos = rows.firstOrNull { it.channelId == channelId }?.videos.orEmpty()
-        status.text = "${videos.size} video • pilih dengan remote, OK untuk putar, Back untuk kembali"
+    }
+
+    private fun showMore() {
+        if (shown < videos.size) {
+            shown = minOf(shown + PAGE_SIZE, videos.size)
+            render(focusFirst = false)
+        } else if (continuation.isNotBlank()) {
+            loadNextPage()
+        }
+    }
+
+    private fun render(focusFirst: Boolean) {
+        status.text = "Menampilkan $shown video terbaru • OK untuk putar, Back untuk kembali"
         grid.adapter = CardAdapter(
-            videos = videos,
+            videos = videos.take(shown),
             imageLoader = ImageLoader(this),
             onFocus = {},
             onClick = { video -> openPlayer(video) }
         )
-        grid.post {
-            grid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+        val hasMore = shown < videos.size || continuation.isNotBlank()
+        showMore.visibility = if (hasMore) View.VISIBLE else View.GONE
+        showMore.isEnabled = true
+        showMore.text = "Tampilkan Video Lain"
+        if (focusFirst) {
+            grid.post {
+                grid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+            }
         }
     }
 
@@ -88,5 +125,6 @@ class ChannelActivity : Activity() {
     companion object {
         const val EXTRA_CHANNEL_ID = "channelId"
         const val EXTRA_CHANNEL_NAME = "channelName"
+        private const val PAGE_SIZE = 10
     }
 }
