@@ -29,6 +29,7 @@ let videos = [];
 let activeFilter = 'all';
 let query = '';
 let visibleAll = 24;
+let channelPage = null; // { channelId, videos, shown, continuation, loading, error }
 let isLoading = false;
 let refreshTimer = null;
 let pendingRefresh = false;
@@ -123,6 +124,7 @@ function videoSnapshot(video) {
 }
 function findVideo(videoId) {
   return videos.find(v => v.videoId === videoId)
+    || channelPage?.videos.find(v => v.videoId === videoId)
     || historyCache.find(v => v.videoId === videoId)
     || null;
 }
@@ -278,7 +280,75 @@ function filteredVideos() {
 function emptyHtml(title, description, action = '') {
   return `<div class="empty"><div class="empty-icon" aria-hidden="true">▶</div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(description)}</p>${action}</div>`;
 }
+function renderChannelPage() {
+  const channel = channels.find(c => c.channelId === activeFilter);
+  const title = channel?.name || 'Video channel';
+  if (!channelPage || channelPage.channelId !== activeFilter) {
+    channelPage = {
+      channelId: activeFilter,
+      videos: videos.filter(v => v.channelId === activeFilter),
+      shown: 20,
+      continuation: '',
+      loading: false,
+      error: '',
+      started: false
+    };
+  }
+  if (!channelPage.started) {
+    channelPage.started = true;
+    loadChannelPage(false);
+  }
+  const list = channelPage.videos.slice(0, channelPage.shown);
+  const hasMore = channelPage.shown < channelPage.videos.length || channelPage.continuation;
+  contentEl.innerHTML = sectionHtml({
+    kicker: 'Channel pilihan',
+    title,
+    description: `Menampilkan ${list.length} video terbaru dari channel ini.`,
+    body: `<div class="video-grid">${list.map(cardHtml).join('')}</div>
+      ${channelPage.error ? `<p class="channel-page-error">${escapeHtml(channelPage.error)}</p>` : ''}
+      ${hasMore || channelPage.loading ? `<div class="load-more-wrap"><button class="btn btn-primary" type="button" data-channel-more ${channelPage.loading ? 'disabled' : ''}>${channelPage.loading ? 'Memuat…' : 'Tampilkan Video Lainnya'}</button></div>` : ''}`
+  });
+}
+async function loadChannelPage(append) {
+  if (!channelPage || channelPage.loading) return;
+  const page = channelPage;
+  page.loading = true;
+  page.error = '';
+  if (append) render();
+  try {
+    const params = new URLSearchParams({ channelId: page.channelId });
+    if (append && page.continuation) params.set('continuation', page.continuation);
+    const res = await fetch(`/api/videos?${params.toString()}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (channelPage !== page) return;
+    const fetched = normalizeVideos(data.videos || []);
+    const known = new Set(page.videos.map(v => v.videoId));
+    if (append) {
+      page.videos = [...page.videos, ...fetched.filter(v => !known.has(v.videoId))];
+      page.shown = Math.min(page.shown + 20, page.videos.length);
+    } else if (fetched.length) {
+      page.videos = fetched;
+      page.shown = Math.min(20, fetched.length);
+    }
+    page.continuation = data.continuations?.[page.channelId] || '';
+  } catch (_) {
+    if (channelPage === page) {
+      page.error = 'Video lain gagal dimuat. Tekan Tampilkan Video Lainnya untuk coba lagi.';
+      if (!append) page.continuation = page.continuation || 'retry';
+    }
+  } finally {
+    if (channelPage === page) {
+      page.loading = false;
+      render();
+    }
+  }
+}
 function renderResults() {
+  if (!query && activeFilter !== 'all' && activeFilter !== 'latest') {
+    renderChannelPage();
+    return;
+  }
   const list = filteredVideos();
   let title = 'Hasil pencarian';
   let description = `${list.length} video ditemukan.`;
@@ -700,6 +770,7 @@ function closePlayer() {
 }
 
 function setFilter(filter) {
+  if (filter !== activeFilter) channelPage = null;
   activeFilter = filter;
   visibleAll = 24;
   render();
@@ -710,6 +781,7 @@ function clearFilters() {
   searchInput.value = '';
   searchWrap.classList.remove('has-query');
   activeFilter = 'all';
+  channelPage = null;
   visibleAll = 24;
   render();
   window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -756,6 +828,17 @@ document.addEventListener('click', event => {
   const seeAllBtn = event.target.closest('[data-see-all]');
   if (seeAllBtn) {
     setFilter(seeAllBtn.dataset.seeAll);
+    return;
+  }
+  if (event.target.closest('[data-channel-more]')) {
+    if (channelPage && !channelPage.loading) {
+      if (channelPage.shown < channelPage.videos.length) {
+        channelPage.shown = Math.min(channelPage.shown + 20, channelPage.videos.length);
+        render();
+      } else {
+        loadChannelPage(true);
+      }
+    }
     return;
   }
   if (event.target.closest('[data-load-more]')) {
