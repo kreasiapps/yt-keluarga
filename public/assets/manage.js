@@ -258,18 +258,62 @@ function parseChannelList(text) {
     .filter(line => line && !line.startsWith('#'))
     .map(line => line.split('|').map(part => part.trim()));
 }
-document.getElementById('refreshListsBtn')?.addEventListener('click', async event => {
-  const btn = event.currentTarget;
-  btn.disabled = true;
-  btn.textContent = 'Memperbarui…';
-  clearMessages();
+const listsStatusEl = document.getElementById('listsStatus');
+const refreshListsBtn = document.getElementById('refreshListsBtn');
+let pendingLists = null;
+function listKey(parts) { return (parts[2] || parts[0] || '').toLowerCase(); }
+function diffLists(oldLists, newLists) {
+  const result = { added: 0, removed: 0 };
+  for (const key of ['defaults', 'blocklist']) {
+    const oldKeys = new Set((oldLists?.[key] || []).map(listKey));
+    const newKeys = new Set((newLists?.[key] || []).map(listKey));
+    result.added += [...newKeys].filter(k => k && !oldKeys.has(k)).length;
+    result.removed += [...oldKeys].filter(k => k && !newKeys.has(k)).length;
+  }
+  return result;
+}
+async function checkListUpdates() {
+  if (!refreshListsBtn) return;
   try {
     const [defaultsText, blocklistText] = await Promise.all([
       fetch('/default-channels.txt', { cache: 'no-store' }).then(r => r.text()),
       fetch('/blocklist-channels.txt', { cache: 'no-store' }).then(r => r.text())
     ]);
-    const defaults = parseChannelList(defaultsText);
-    const blocklist = parseChannelList(blocklistText).map(parts => (parts[0] || '').toLowerCase());
+    pendingLists = {
+      defaults: parseChannelList(defaultsText),
+      blocklist: parseChannelList(blocklistText)
+    };
+    const snapshotRaw = localStorage.getItem('yt_lists_snapshot');
+    if (!snapshotRaw) {
+      localStorage.setItem('yt_lists_snapshot', JSON.stringify(pendingLists));
+      refreshListsBtn.disabled = true;
+      if (listsStatusEl) listsStatusEl.textContent = 'Belum ada update pada list.';
+      return;
+    }
+    const diff = diffLists(JSON.parse(snapshotRaw), pendingLists);
+    if (!diff.added && !diff.removed) {
+      refreshListsBtn.disabled = true;
+      if (listsStatusEl) listsStatusEl.textContent = 'Belum ada update pada list.';
+    } else {
+      refreshListsBtn.disabled = false;
+      if (listsStatusEl) {
+        listsStatusEl.textContent = `Update list diperbaharui, klik tombol. ${diff.added} list ditambahkan, ${diff.removed} list dikurangi.`;
+      }
+    }
+  } catch (_) {
+    refreshListsBtn.disabled = true;
+    if (listsStatusEl) listsStatusEl.textContent = 'Belum ada update pada list.';
+  }
+}
+refreshListsBtn?.addEventListener('click', async () => {
+  const btn = refreshListsBtn;
+  btn.disabled = true;
+  btn.textContent = 'Memperbarui…';
+  clearMessages();
+  try {
+    if (!pendingLists) await checkListUpdates();
+    const defaults = pendingLists?.defaults || [];
+    const blocklist = (pendingLists?.blocklist || []).map(parts => (parts[0] || '').toLowerCase());
     let channels = getChannels();
     const before = channels.length;
     channels = channels.filter(c =>
@@ -293,11 +337,14 @@ document.getElementById('refreshListsBtn')?.addEventListener('click', async even
       added += 1;
     }
     saveChannels(channels);
+    localStorage.setItem('yt_lists_snapshot', JSON.stringify(pendingLists));
+    if (listsStatusEl) listsStatusEl.textContent = 'Belum ada update pada list.';
     showSuccess(`Perbaharui selesai: ${added} channel bawaan ditambahkan, ${removed} channel blocklist dihapus. Total ${channels.length} channel.`);
   } catch (_) {
     showError('Gagal membaca file daftar channel. Coba lagi.');
-  } finally {
     btn.disabled = false;
+  } finally {
     btn.textContent = 'Perbaharui';
   }
 });
+checkListUpdates();

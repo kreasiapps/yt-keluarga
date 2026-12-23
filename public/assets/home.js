@@ -14,7 +14,6 @@ const modalClose = document.getElementById('modalClose');
 const playerFrame = document.getElementById('playerFrame');
 const nextListEl = document.getElementById('nextList');
 const nextBtn = document.getElementById('nextBtn');
-const openYoutubeLink = document.getElementById('openYoutube');
 const autoplayToggle = document.getElementById('autoplayToggle');
 const modalLayout = document.getElementById('modalLayout');
 const nextColumn = document.getElementById('nextColumn');
@@ -722,7 +721,6 @@ function openPlayer(video, options = {}) {
   currentVideo = video;
   nextQueue = buildNextQueue(video);
   modalTitle.textContent = video.title;
-  openYoutubeLink.href = video.link || `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
   hideNextColumn();
   renderNextList();
 
