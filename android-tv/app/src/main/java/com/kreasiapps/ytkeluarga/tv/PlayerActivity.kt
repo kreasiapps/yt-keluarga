@@ -2,10 +2,7 @@ package com.kreasiapps.ytkeluarga.tv
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -248,24 +245,6 @@ class PlayerActivity : Activity() {
         findViewById<Button>(R.id.playerBackButton).requestFocus()
     }
 
-    private fun openInYouTube() {
-        val uri = Uri.parse("https://www.youtube.com/watch?v=$videoId")
-        val tvIntent = Intent(Intent.ACTION_VIEW, uri).apply {
-            setPackage("com.google.android.youtube.tv")
-        }
-        try {
-            startActivity(tvIntent)
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Lanjut ke intent umum.
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: ActivityNotFoundException) {
-            showError()
-        }
-    }
-
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_BACK -> {
@@ -277,7 +256,7 @@ class PlayerActivity : Activity() {
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
-                openInYouTube()
+                // Sengaja tidak membuka YouTube: player anak tetap di YTSafe.
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,

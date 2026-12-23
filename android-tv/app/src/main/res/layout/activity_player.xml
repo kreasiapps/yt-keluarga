@@ -20,7 +20,7 @@
         android:paddingTop="8dp"
         android:paddingEnd="16dp"
         android:paddingBottom="8dp"
-        android:text="Back: kembali  •  OK: jeda / putar  •  Menu: buka di YouTube"
+        android:text="Back: kembali  •  OK: jeda / putar"
         android:textColor="#FFFFFF"
         android:textSize="16sp" />
 
