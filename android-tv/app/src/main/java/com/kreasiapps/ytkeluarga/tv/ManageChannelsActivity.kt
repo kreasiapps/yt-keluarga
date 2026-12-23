@@ -43,6 +43,7 @@ class ManageChannelsActivity : Activity() {
             renderList()
         }
         findViewById<Button>(R.id.refreshListsButton).setOnClickListener { refreshLists() }
+        checkListUpdates()
         findViewById<Button>(R.id.changePinButton).setOnClickListener { showChangePin() }
         renderList()
         showPinGate()
@@ -121,13 +122,64 @@ class ManageChannelsActivity : Activity() {
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line -> line.split("|").map { it.trim() } }
 
-    private fun refreshLists() {
-        status.text = "Memperbarui daftar channel…"
+    private var pendingDefaults: List<List<String>> = emptyList()
+    private var pendingBlocklist: List<List<String>> = emptyList()
+
+    private fun listKeys(lists: List<List<String>>): Set<String> =
+        lists.map { (it.getOrElse(2) { "" }.ifBlank { it.getOrElse(0) { "" } }).lowercase() }
+            .filter { it.isNotBlank() }.toSet()
+
+    private fun checkListUpdates() {
         executor.execute {
             try {
                 val defaults = parseList(fetchText("https://yt.budijoi.biz.id/default-channels.txt"))
                 val blocklist = parseList(fetchText("https://yt.budijoi.biz.id/blocklist-channels.txt"))
-                    .map { (it.firstOrNull() ?: "").lowercase() }
+                pendingDefaults = defaults
+                pendingBlocklist = blocklist
+                val prefs = getSharedPreferences("yt_keluarga_tv", Context.MODE_PRIVATE)
+                val snapshot = prefs.getString("lists_snapshot", null)
+                val current = (defaults + blocklist).joinToString("\n") { it.joinToString("|") }
+                main.post {
+                    val btn = findViewById<Button>(R.id.refreshListsButton)
+                    if (snapshot == null) {
+                        prefs.edit().putString("lists_snapshot", current).apply()
+                        btn.isEnabled = false
+                        status.text = "Belum ada update pada list."
+                    } else {
+                        val old = parseList(snapshot)
+                        val oldKeys = listKeys(old)
+                        val newKeys = listKeys(defaults + blocklist)
+                        val added = newKeys.count { it !in oldKeys }
+                        val removed = oldKeys.count { it !in newKeys }
+                        if (added == 0 && removed == 0) {
+                            btn.isEnabled = false
+                            status.text = "Belum ada update pada list."
+                        } else {
+                            btn.isEnabled = true
+                            status.text = "Update list diperbaharui, klik tombol. $added list ditambahkan, $removed list dikurangi."
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                main.post {
+                    findViewById<Button>(R.id.refreshListsButton).isEnabled = false
+                    status.text = "Belum ada update pada list."
+                }
+            }
+        }
+    }
+
+    private fun refreshLists() {
+        status.text = "Memperbarui daftar channel…"
+        executor.execute {
+            try {
+                val defaults = pendingDefaults.ifEmpty {
+                    parseList(fetchText("https://yt.budijoi.biz.id/default-channels.txt"))
+                }
+                val blocklistEntries = pendingBlocklist.ifEmpty {
+                    parseList(fetchText("https://yt.budijoi.biz.id/blocklist-channels.txt"))
+                }
+                val blocklist = blocklistEntries.map { (it.firstOrNull() ?: "").lowercase() }
                 var channels = ChannelStore.load(this)
                 val before = channels.size
                 channels = channels.filter {
@@ -154,7 +206,12 @@ class ManageChannelsActivity : Activity() {
                     added++
                 }
                 val result = channels
+                val snapshot = (defaults + blocklistEntries)
+                    .joinToString("\n") { it.joinToString("|") }
                 main.post {
+                    getSharedPreferences("yt_keluarga_tv", Context.MODE_PRIVATE)
+                        .edit().putString("lists_snapshot", snapshot).apply()
+                    findViewById<Button>(R.id.refreshListsButton).isEnabled = false
                     ChannelStore.save(this, result)
                     status.text = "Perbaharui selesai: $added ditambahkan, $removed dihapus. Total ${result.size} channel."
                     renderList()

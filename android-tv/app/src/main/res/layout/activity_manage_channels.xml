@@ -84,6 +84,7 @@
 
         <Button
             android:id="@+id/refreshListsButton"
+            android:enabled="false"
             android:layout_width="wrap_content"
             android:layout_height="56dp"
             android:background="@drawable/button_background"
@@ -129,4 +130,12 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
     </ScrollView>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="Donasi: QRIS di yt.budijoi.biz.id/manage • DANA 0882-2455-3181 • BNI 2027537451"
+        android:textColor="@color/text_secondary"
+        android:textSize="17sp" />
 </LinearLayout>

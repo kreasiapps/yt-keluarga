@@ -52,7 +52,6 @@ class PlayerActivity : Activity() {
             return
         }
 
-        findViewById<Button>(R.id.openYoutubeButton).setOnClickListener { openInYouTube() }
         findViewById<Button>(R.id.playerBackButton).setOnClickListener { finish() }
         findViewById<Button>(R.id.playNextButton).setOnClickListener { playNext() }
         findViewById<Button>(R.id.cancelNextButton).setOnClickListener { cancelNext() }
@@ -246,7 +245,7 @@ class PlayerActivity : Activity() {
     private fun showError() {
         val error = findViewById<View>(R.id.playerError)
         error.visibility = View.VISIBLE
-        findViewById<Button>(R.id.openYoutubeButton).requestFocus()
+        findViewById<Button>(R.id.playerBackButton).requestFocus()
     }
 
     private fun openInYouTube() {

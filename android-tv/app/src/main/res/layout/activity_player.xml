@@ -119,23 +119,11 @@
             android:layout_marginTop="24dp"
             android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/openYoutubeButton"
-                android:layout_width="wrap_content"
-                android:layout_height="56dp"
-                android:background="@drawable/button_background"
-                android:focusable="true"
-                android:minWidth="220dp"
-                android:text="@string/open_youtube"
-                android:textAllCaps="false"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp" />
 
             <Button
                 android:id="@+id/playerBackButton"
                 android:layout_width="wrap_content"
                 android:layout_height="56dp"
-                android:layout_marginStart="16dp"
                 android:background="@drawable/button_background"
                 android:focusable="true"
                 android:minWidth="160dp"
