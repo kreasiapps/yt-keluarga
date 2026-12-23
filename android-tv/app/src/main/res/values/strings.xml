@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">YT Keluarga TV</string>
+    <string name="app_name">YTSafe TV</string>
     <string name="app_subtitle">Video pilihan untuk keluarga</string>
     <string name="refresh">Segarkan</string>
     <string name="retry">Coba Lagi</string>

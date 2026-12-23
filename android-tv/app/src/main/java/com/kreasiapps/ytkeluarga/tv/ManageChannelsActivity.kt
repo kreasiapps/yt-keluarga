@@ -1,6 +1,9 @@
 package com.kreasiapps.ytkeluarga.tv
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.text.InputType
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +17,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 class ManageChannelsActivity : Activity() {
@@ -35,11 +39,130 @@ class ManageChannelsActivity : Activity() {
         addButton.setOnClickListener { addChannel() }
         findViewById<Button>(R.id.resetChannelsButton).setOnClickListener {
             ChannelStore.save(this, Channels.DEFAULT)
-            status.text = "Daftar channel direset ke 11 channel bawaan."
+            status.text = "Daftar channel direset ke channel bawaan."
             renderList()
         }
+        findViewById<Button>(R.id.refreshListsButton).setOnClickListener { refreshLists() }
+        findViewById<Button>(R.id.changePinButton).setOnClickListener { showChangePin() }
         renderList()
-        input.requestFocus()
+        showPinGate()
+    }
+
+    private fun pinHash(pin: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest("ytsafe:$pin".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun storedPinHash(): String =
+        getSharedPreferences("yt_keluarga_tv", Context.MODE_PRIVATE)
+            .getString("manage_pin_hash", null) ?: pinHash("123456")
+
+    private fun showPinGate() {
+        val pinInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "PIN (awal 123456)"
+            textSize = 22f
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Atur Channel Terkunci")
+            .setMessage("Masukkan PIN orang tua.")
+            .setView(pinInput)
+            .setCancelable(false)
+            .setPositiveButton("Buka") { dialog, _ ->
+                if (pinHash(pinInput.text.toString().trim()) == storedPinHash()) {
+                    dialog.dismiss()
+                    input.requestFocus()
+                } else {
+                    status.text = "PIN salah."
+                    finish()
+                }
+            }
+            .setNegativeButton("Batal") { _, _ -> finish() }
+            .show()
+        pinInput.requestFocus()
+    }
+
+    private fun showChangePin() {
+        val pinInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "PIN baru (minimal 6 angka)"
+            textSize = 22f
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Ganti PIN")
+            .setView(pinInput)
+            .setPositiveButton("Simpan") { _, _ ->
+                val pin = pinInput.text.toString().trim()
+                if (pin.length >= 6 && pin.all { it.isDigit() }) {
+                    getSharedPreferences("yt_keluarga_tv", Context.MODE_PRIVATE)
+                        .edit().putString("manage_pin_hash", pinHash(pin)).apply()
+                    status.text = "PIN Atur Channel berhasil diganti."
+                } else {
+                    status.text = "PIN baru minimal 6 angka."
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+        pinInput.requestFocus()
+    }
+
+    private fun fetchText(url: String): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8_000
+        conn.readTimeout = 20_000
+        conn.setRequestProperty("User-Agent", "YTSafeTV/0.7 (Android TV)")
+        val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        conn.disconnect()
+        return text
+    }
+
+    private fun parseList(text: String): List<List<String>> = text.lines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .map { line -> line.split("|").map { it.trim() } }
+
+    private fun refreshLists() {
+        status.text = "Memperbarui daftar channel…"
+        executor.execute {
+            try {
+                val defaults = parseList(fetchText("https://yt.budijoi.biz.id/default-channels.txt"))
+                val blocklist = parseList(fetchText("https://yt.budijoi.biz.id/blocklist-channels.txt"))
+                    .map { (it.firstOrNull() ?: "").lowercase() }
+                var channels = ChannelStore.load(this)
+                val before = channels.size
+                channels = channels.filter {
+                    it.handle.lowercase() !in blocklist && it.id.lowercase() !in blocklist
+                }
+                val removed = before - channels.size
+                var added = 0
+                for (parts in defaults) {
+                    val handle = parts.getOrElse(0) { "" }
+                    val name = parts.getOrElse(1) { "" }
+                    var id = parts.getOrElse(2) { "" }
+                    var displayName = name
+                    if (id.isBlank() && handle.isNotBlank()) {
+                        val data = JSONObject(fetchText(
+                            "https://yt.budijoi.biz.id/api/resolve?handle=" +
+                                URLEncoder.encode(handle, "UTF-8")
+                        ))
+                        id = data.optString("channelId")
+                        if (displayName.isBlank()) displayName = data.optString("name")
+                    }
+                    if (id.isBlank() || channels.any { it.id == id }) continue
+                    if (handle.lowercase() in blocklist || id.lowercase() in blocklist) continue
+                    channels = channels + Channel(id, displayName.ifBlank { handle }, handle)
+                    added++
+                }
+                val result = channels
+                main.post {
+                    ChannelStore.save(this, result)
+                    status.text = "Perbaharui selesai: $added ditambahkan, $removed dihapus. Total ${result.size} channel."
+                    renderList()
+                }
+            } catch (e: Exception) {
+                main.post { status.text = "Gagal memperbarui daftar channel. Coba lagi." }
+            }
+        }
     }
 
     override fun onDestroy() {
