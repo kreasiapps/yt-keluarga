@@ -140,6 +140,30 @@
     background: rgba(85,183,255,.1); border: 1px solid rgba(85,183,255,.28);
     color: #bde4ff; font-size: 13px; line-height: 1.7;
   }
+  .donation-card { margin-top: 28px; }
+  .donation-grid {
+    display: grid; grid-template-columns: minmax(260px, 320px) 1fr;
+    gap: 36px; align-items: start; margin-top: 24px;
+  }
+  .donation-qr { margin: 0; text-align: center; }
+  .donation-qr img {
+    width: 240px; height: 240px; max-width: 100%;
+    background: #fff; border-radius: 20px; padding: 14px;
+  }
+  .donation-qr figcaption { margin-top: 14px; font-weight: 800; font-size: 18px; }
+  .donation-qr p { margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .donation-methods { display: grid; gap: 20px; }
+  .donation-method {
+    display: grid; gap: 10px; justify-items: start;
+    padding: 24px; border-radius: 22px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+  }
+  .donation-label { font-weight: 800; letter-spacing: .08em; }
+  .donation-number { font-size: 24px; font-weight: 700; letter-spacing: 1.5px; }
+  @media (max-width: 760px) {
+    .donation-grid { grid-template-columns: 1fr; gap: 28px; }
+    .donation-method { justify-items: center; text-align: center; }
+  }
   @media (max-width: 680px) {
     .header-inner { padding-inline: 14px; }
     .brand-icon { width: 42px; height: 42px; border-radius: 14px; }
