@@ -348,3 +348,15 @@ refreshListsBtn?.addEventListener('click', async () => {
   }
 });
 checkListUpdates();
+
+
+document.querySelectorAll('[data-copy-donation]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copyDonation);
+      showSuccess('Nomor donasi tersalin.');
+    } catch (_) {
+      showError('Gagal menyalin nomor. Salin manual ya.');
+    }
+  });
+});
