@@ -170,7 +170,7 @@ async function testManage() {
   input.value = 'https://youtube.com/@MusikHits';
   document.getElementById('addBtn').click();
   await sleep(30);
-  assert.match(document.getElementById('errorMsg').textContent, /Channel musik tidak bisa ditambahkan/);
+  assert.match(document.getElementById('errorMsg').textContent, /tidak bisa ditambahkan ke YTSafe/);
   assert.equal(JSON.parse(window.localStorage.getItem('yt_channels')).length, 3);
 
   document.querySelector('[data-remove="2"]').click();

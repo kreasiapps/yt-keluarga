@@ -24,15 +24,43 @@ function extractMeta(html, property) {
     || '';
 }
 
-// Rule YT Keluarga: channel musik (dewasa) tidak bisa ditambahkan.
-// Channel anak tetap boleh walau isinya lagu anak.
-const KIDS_SIGNALS = /\b(anak|kids?|kartun|nursery|balita|baby|children|toddler|preschool|cerita anak|lagu anak|dongeng)\b/i;
+// Rule YTSafe: hanya channel anak yang boleh ditambahkan.
+// Musik dewasa, podcast, vlog, konten dewasa, dan channel tanpa
+// unsur anak-anak ditolak. Channel anak tetap boleh walau lagu anak.
+const KIDS_SIGNALS = /(anak|kids?|kartun|cartoon|nursery|balita|baby|children|toddler|preschool|dongeng|animasi|animation|mainan|toys?|cerita anak|belajar anak|edukasi anak)/i;
 const MUSIC_SIGNALS = /(\b(music|musik|records?|vevo|dangdut|koplo|karaoke|lyrics?|official audio|official music|label musik|music label|top hits|lagu hits|hits terbaru|playlist lagu|lirik lagu|dj remix|remix|cover lagu|akustik|acoustic cover)\b|-\s*topic\s*$)/i;
+const ADULT_SIGNALS = /(podcast|vlog|dewasa|adult|18\+|horor|horror|prank|berita|news|politik|finance|keuangan|investasi|kripto|crypto|otomotif|gadget|review hp|unboxing|asmr|mukbang|stand.?up|komedi dewasa|gaming|gameplay|live streaming|talkshow|talk show)/i;
 
 export function isMusicChannel(name = '', handle = '', description = '') {
   const text = `${name} ${handle} ${description}`;
   if (KIDS_SIGNALS.test(text)) return false;
   return MUSIC_SIGNALS.test(text);
+}
+
+export function channelBlockReason(name = '', handle = '', description = '') {
+  const text = `${name} ${handle} ${description}`;
+  const kids = KIDS_SIGNALS.test(text);
+  if (!kids && MUSIC_SIGNALS.test(text)) return 'music';
+  if (!kids && ADULT_SIGNALS.test(text)) return 'adult';
+  if (!kids) return 'non-kids';
+  return '';
+}
+
+export function parseChannelList(text) {
+  return String(text || '').split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith('#'))
+    .map(line => line.split('|').map(part => part.trim()));
+}
+
+async function fetchList(origin, path) {
+  try {
+    const res = await fetch(new URL(path, origin));
+    if (!res.ok) return [];
+    return parseChannelList(await res.text());
+  } catch {
+    return [];
+  }
 }
 
 export async function onRequest(context) {
@@ -68,12 +96,34 @@ export async function onRequest(context) {
     }
     const name = extractMeta(html, 'og:title') || handle.replace('@', '');
     const description = `${extractMeta(html, 'og:description')} ${extractMeta(html, 'keywords')}`;
-    if (isMusicChannel(name, rawHandle, description)) {
+    const origin = new URL(context.request.url).origin;
+    const [defaults, blocklist] = await Promise.all([
+      fetchList(origin, '/default-channels.txt'),
+      fetchList(origin, '/blocklist-channels.txt')
+    ]);
+    const handleLower = (rawHandle || '').toLowerCase();
+    const isDefault = defaults.some(parts =>
+      parts[2] === channelId || (parts[0] || '').toLowerCase() === handleLower);
+    const isBlocklisted = blocklist.some(parts => {
+      const entry = (parts[0] || '').toLowerCase();
+      return entry === handleLower || parts[0] === channelId
+        || (entry && name.toLowerCase().includes(entry.replace(/^@/, '')));
+    });
+    if (isBlocklisted) {
       return jsonResponse({
-        error: 'Channel musik tidak bisa ditambahkan ke YT Keluarga.',
-        blocked: 'music',
+        error: 'Channel ini ada di blocklist YTSafe dan tidak bisa ditambahkan.',
+        blocked: 'blocklist',
         name
       }, 403);
+    }
+    const reason = isDefault ? '' : channelBlockReason(name, rawHandle, description);
+    if (reason) {
+      const messages = {
+        music: 'Channel musik tidak bisa ditambahkan ke YTSafe.',
+        adult: 'Channel podcast, vlog, atau konten dewasa tidak bisa ditambahkan ke YTSafe.',
+        'non-kids': 'Channel ini tidak terdeteksi mengandung unsur anak-anak, jadi tidak bisa ditambahkan ke YTSafe.'
+      };
+      return jsonResponse({ error: messages[reason], blocked: reason, name }, 403);
     }
     return jsonResponse({ channelId, name });
   } catch (error) {

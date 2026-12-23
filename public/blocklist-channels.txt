@@ -1,0 +1,7 @@
+# YTSafe - blocklist channel
+# Format per baris: @handle, channelId (UC...), atau kata kunci nama channel.
+# Channel yang cocok tidak bisa ditambahkan dan akan dihapus dari daftar saat klik Perbaharui.
+# Baris diawali # adalah komentar.
+
+@SonyMusicIndonesia
+@YuraYunita

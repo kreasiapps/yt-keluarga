@@ -142,7 +142,7 @@ async function addChannel() {
       name = data.name || channelId;
     }
     if (isMusicChannel(name, handle)) {
-      showError('Channel musik tidak bisa ditambahkan ke YT Keluarga.');
+      showError('Channel ini tidak bisa ditambahkan ke YTSafe. Hanya channel anak yang boleh.');
       return;
     }
 
@@ -199,3 +199,105 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/service-worker.js').catch(() => {});
   });
 }
+
+
+// PIN Atur Channel: default 123456, tersimpan sebagai hash SHA-256.
+async function pinHash(pin) {
+  const data = new TextEncoder().encode(`ytsafe:${pin}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function storedPinHash() {
+  return localStorage.getItem('yt_manage_pin_hash') || pinHash('123456');
+}
+async function initPinGate() {
+  const overlay = document.getElementById('pinOverlay');
+  const form = document.getElementById('pinForm');
+  const input = document.getElementById('pinInput');
+  const error = document.getElementById('pinError');
+  if (!overlay || !form) return;
+  if (sessionStorage.getItem('yt_manage_unlocked') === '1') {
+    overlay.remove();
+    return;
+  }
+  input.focus();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (await pinHash(input.value.trim()) === await storedPinHash()) {
+      sessionStorage.setItem('yt_manage_unlocked', '1');
+      overlay.remove();
+      channelInput.focus();
+    } else {
+      error.textContent = 'PIN salah.';
+      error.classList.add('show');
+      input.select();
+    }
+  });
+}
+document.getElementById('changePinBtn')?.addEventListener('click', async () => {
+  const input = document.getElementById('newPinInput');
+  const pin = input.value.trim();
+  if (!/^\d{6,}$/.test(pin)) {
+    showError('PIN baru minimal 6 angka.');
+    return;
+  }
+  localStorage.setItem('yt_manage_pin_hash', await pinHash(pin));
+  input.value = '';
+  document.getElementById('pinHint').textContent = 'PIN sudah diganti dari bawaan.';
+  showSuccess('PIN Atur Channel berhasil diganti.');
+});
+if (localStorage.getItem('yt_manage_pin_hash')) {
+  document.getElementById('pinHint').textContent = 'PIN sudah diganti dari bawaan.';
+}
+initPinGate();
+
+// Perbaharui dari default-channels.txt + blocklist-channels.txt
+function parseChannelList(text) {
+  return String(text || '').split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith('#'))
+    .map(line => line.split('|').map(part => part.trim()));
+}
+document.getElementById('refreshListsBtn')?.addEventListener('click', async event => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  btn.textContent = 'Memperbarui…';
+  clearMessages();
+  try {
+    const [defaultsText, blocklistText] = await Promise.all([
+      fetch('/default-channels.txt', { cache: 'no-store' }).then(r => r.text()),
+      fetch('/blocklist-channels.txt', { cache: 'no-store' }).then(r => r.text())
+    ]);
+    const defaults = parseChannelList(defaultsText);
+    const blocklist = parseChannelList(blocklistText).map(parts => (parts[0] || '').toLowerCase());
+    let channels = getChannels();
+    const before = channels.length;
+    channels = channels.filter(c =>
+      !blocklist.includes((c.handle || '').toLowerCase())
+      && !blocklist.includes((c.channelId || '').toLowerCase()));
+    const removed = before - channels.length;
+    let added = 0;
+    for (const [handle, name, channelId] of defaults) {
+      let id = channelId;
+      let displayName = name;
+      if (!id && handle) {
+        const res = await fetch('/api/resolve?handle=' + encodeURIComponent(handle));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.channelId) continue;
+        id = data.channelId;
+        displayName = displayName || data.name;
+      }
+      if (!id || channels.some(c => c.channelId === id)) continue;
+      if (blocklist.includes((handle || '').toLowerCase()) || blocklist.includes(id.toLowerCase())) continue;
+      channels.push({ channelId: id, name: displayName || handle, handle, enabled: true });
+      added += 1;
+    }
+    saveChannels(channels);
+    showSuccess(`Perbaharui selesai: ${added} channel bawaan ditambahkan, ${removed} channel blocklist dihapus. Total ${channels.length} channel.`);
+  } catch (_) {
+    showError('Gagal membaca file daftar channel. Coba lagi.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Perbaharui';
+  }
+});

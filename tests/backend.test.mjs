@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { onRequest, extractContinuationPage } from '../functions/api/videos.js';
-import { isMusicChannel } from '../functions/api/resolve.js';
+import { isMusicChannel, channelBlockReason, parseChannelList } from '../functions/api/resolve.js';
 
 const data = {
   contents: {
@@ -101,3 +101,11 @@ assert.equal(continuationPage.videos.length, 1);
 assert.equal(continuationPage.videos[0].videoId, 'lama123');
 assert.equal(continuationPage.continuation, 'TOKEN_BERIKUTNYA');
 console.log('continuation tests passed');
+
+assert.equal(channelBlockReason('Podcast Dewasa', '@podcastdewasa', 'obrolan orang dewasa'), 'adult');
+assert.equal(channelBlockReason('Vlog Harian', '@vlogharian', 'vlog keluarga'), 'adult');
+assert.equal(channelBlockReason('Gadgetin', '@gadgetin', 'review gadget'), 'adult');
+assert.equal(channelBlockReason('Channel Random', '@random', 'video seru'), 'non-kids');
+assert.equal(channelBlockReason('Riko The Series', '@rikotheseries', 'kartun anak'), '');
+assert.deepEqual(parseChannelList('# komentar\n@a | A | UC1\n\n@b'), [['@a','A','UC1'],['@b']]);
+console.log('kids only rule tests passed');

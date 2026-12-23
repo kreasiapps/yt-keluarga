@@ -1,10 +1,10 @@
-# YT Keluarga
+# YTSafe
 
 Beranda video YouTube pilihan keluarga: beberapa channel dalam satu
 katalog, tanpa Shorts, dengan pencarian, filter, riwayat,
 dan player Berikutnya.
 
-Proyek ini adalah racikan ulang YTRSS sebagai codebase bersih satu
+Proyek ini adalah racikan ulang YTSafe sebagai codebase bersih satu
 sumber untuk Cloudflare Pages.
 
 ## Fitur
@@ -103,7 +103,7 @@ dikembalikan dan kegagalannya dicantumkan di `errors`.
 
 ## Data lokal
 
-- `yt_channels`: daftar channel, kompatibel dengan YTRSS lama.
+- `yt_channels`: daftar channel, kompatibel dengan YTSafe lama.
 - `yt_history`: riwayat dan posisi menonton.
 - `yt_defaults_version`: versi channel bawaan yang sudah ditanam.
 - `yt_catalog_cache`: katalog terakhir yang berhasil dimuat.

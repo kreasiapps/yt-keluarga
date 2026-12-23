@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Atur channel yang tampil di YT Keluarga.">
+<meta name="description" content="Atur channel yang tampil di YTSafe.">
 <meta name="theme-color" content="#12101f">
-<title>Atur Channel — YT Keluarga</title>
+<title>Atur Channel — YTSafe</title>
 <link rel="icon" href="/icon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,9 +16,9 @@
 <body>
 <header class="header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="YT Keluarga, beranda">
+    <a class="brand" href="/" aria-label="YTSafe, beranda">
       <span class="brand-icon"><img src="/icon.svg" alt=""></span>
-      <span class="brand-text"><strong>YT Keluarga</strong><span>YTRSS • Video pilihan</span></span>
+      <span class="brand-text"><strong>YTSafe</strong><span>Video anak pilihan</span></span>
     </a>
     <a href="/" class="btn">← Kembali</a>
   </div>
@@ -40,9 +40,24 @@
       <input type="text" id="channelInput" placeholder="@namaChannel atau link YouTube" autocomplete="off" autofocus>
       <button class="btn btn-primary" id="addBtn" type="button">Tambah Channel</button>
     </div>
-    <p class="hint">Contoh: @GadgetIn, youtube.com/@GadgetIn, atau https://youtube.com/channel/UC...</p>
+    <p class="hint">Contoh: @rikotheseries, youtube.com/@rikotheseries, atau https://youtube.com/channel/UC... Hanya channel anak yang bisa ditambahkan.</p>
     <div class="message error" id="errorMsg" role="alert"></div>
     <div class="message success" id="successMsg" role="status"></div>
+  </section>
+
+  <section class="card" aria-labelledby="listsTitle">
+    <h2 id="listsTitle">Daftar Channel Bawaan &amp; Blocklist</h2>
+    <p class="card-desc">Channel bawaan dibaca dari <code>default-channels.txt</code> dan blocklist dari <code>blocklist-channels.txt</code>. Sesudah mengubah kedua file itu, klik Perbaharui.</p>
+    <button class="btn btn-primary" id="refreshListsBtn" type="button">Perbaharui</button>
+  </section>
+
+  <section class="card" aria-labelledby="pinTitle">
+    <h2 id="pinTitle">PIN Atur Channel</h2>
+    <p class="card-desc" id="pinHint">PIN awal 123456. Ganti PIN supaya anak tidak bisa mengubah daftar channel.</p>
+    <div class="input-row">
+      <input type="password" id="newPinInput" inputmode="numeric" autocomplete="new-password" placeholder="PIN baru (minimal 6 angka)">
+      <button class="btn" id="changePinBtn" type="button">Ganti PIN</button>
+    </div>
   </section>
 
   <div class="list-head">
@@ -58,6 +73,15 @@
   </div>
 </main>
 
+<div id="pinOverlay" style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(10,8,24,.92);padding:20px">
+  <form id="pinForm" class="card" style="max-width:380px;width:100%;text-align:center">
+    <h2>Atur Channel Terkunci</h2>
+    <p class="card-desc">Masukkan PIN orang tua. PIN awal 123456.</p>
+    <input type="password" id="pinInput" inputmode="numeric" autocomplete="current-password" placeholder="PIN" style="width:100%;padding:14px;border-radius:12px;text-align:center;font-size:20px;letter-spacing:6px">
+    <p class="message error" id="pinError" role="alert"></p>
+    <button class="btn btn-primary" type="submit" style="width:100%;margin-top:12px">Buka</button>
+  </form>
+</div>
 <script src="/assets/default-channels.js"></script>
 <script src="/assets/manage.js"></script>
 </body>

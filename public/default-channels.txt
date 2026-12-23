@@ -1,0 +1,27 @@
+# YTSafe - daftar channel bawaan
+# Format per baris: @handle | Nama Channel | channelId
+# channelId boleh dikosongkan, nanti dicari otomatis saat klik Perbaharui.
+# Baris diawali # adalah komentar. Sesudah mengubah file ini, buka Atur Channel lalu klik Perbaharui.
+
+@rikotheseries | Riko The Series | UCHzkGRP2y-3QJQWzVkHNGgg
+@tayobahasaindonesia | Tayo Bus Kecil | UCUaZwCnn6Z-16BmkKngSs0g
+@babalilitata | BaLiTa | UC5Tg_aUYKBtpnGipTVqDDuQ
+@sherifflabradorid | Kepala Polisi Labrador | UC6aqjgudZf5zpVx9-58SvDg
+@talkingtom | Talking Tom | UCm3hAp1m1xlAz0ve_EKAo4g
+@duniabudiroblox | Dunia Budi Roblox | UCJ9v-fDARn2Vyl1TX9PfVyA
+@bingindonesia | Bing Bahasa Indonesia | UCqjySA1xjDeJXXFrFgOiihQ
+@blippiindonesia | Blippi Bahasa Indonesia | UCIOO268dRFA8Gae-ksXrpvw
+@cocomelonindonesia | CoComelon Bahasa Indonesia | UCmvt6nTpB0nOEtfZY1Jgp2g
+@babybusid | BabyBus Bahasa Indonesia | UC5v3gjCQLFeg8eBXO7ShdpQ
+@bebefinn_indonesian | Bebefinn Bahasa Indonesia | UCquOMvfK0_hglTuZPQE41Wg
+@chibimarukochanbahasaindonesia | Chibi Maruko-chan Bahasa Indonesia | UC60XwJDq4DYtJR8CkAEeHkQ
+@HelloJadooBahasaIndonesia | Hello Jadoo Bahasa Indonesia | UCWcQVPJRhv-DQgcbe7KPYig
+@MyLittlePonybahasaIndonesia | My Little Pony Bahasa Indonesia | UCDRCl6JTjDKjyquagRWrkgA
+@MorphleIndonesia | Morphle Bahasa Indonesia | UC_xQFGYS4Z2XBZWyxpCEhRQ
+@SmurfIndonesia | Smurf Bahasa Indonesia | UCspf01JoMIh7EhM8csz8I8w
+@PAWPatrolBahasaIndonesia | PAW Patrol Bahasa Indonesia | UCkhrIdBSuQCNSZxIqdLl_lA
+@SuperTruck_Indonesia | Super Truck Bahasa Indonesia | UCwUIUzXUI8wN1TA1cER_SLw
+@TeletubbiesIndonesiaWildBrain | Teletubbies Bahasa Indonesia | UCpKXcNQAoM_j4hlt4dDvDdQ
+@robocarpoli_indonesia | Robocar POLI Bahasa Indonesia | UC4aA3ynqA-96tIFzyx3SRZg
+@MNCAnimation | MNC Animation | UCeTiv6LoXfTgnzrIzsIXZvA
+@ARPOIndonesia | ARPO Bahasa Indonesia | UC0hukdG_9v876cFbk_bMNZA
