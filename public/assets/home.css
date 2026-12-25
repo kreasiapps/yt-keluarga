@@ -292,7 +292,56 @@
   .next-countdown-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .player-column { padding: 22px; min-width: 0; }
   .player-frame { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 20px; overflow: hidden; }
-  .player-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .player-frame iframe, .player-mount { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .player-frame:fullscreen { border-radius: 0; }
+  .stage-tap { position: absolute; inset: 0; z-index: 2; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .stage-icon {
+    position: absolute; left: 50%; top: 50%; z-index: 3; width: 92px; height: 92px;
+    margin: -46px 0 0 -46px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 2.1rem; color: #fff; pointer-events: none; opacity: 0; transform: scale(.82);
+    background: linear-gradient(145deg, var(--coral), #e14b3f);
+    box-shadow: 0 18px 44px rgba(0,0,0,.5), 0 0 0 6px rgba(255,255,255,.08);
+    transition: opacity .22s, transform .22s; padding-left: 7px;
+  }
+  .stage-icon.show { opacity: 1; transform: scale(1); }
+  .stage-icon.flash { animation: stagePop .55s ease forwards; }
+  @keyframes stagePop { 0%{opacity:0;transform:scale(.7)} 25%{opacity:1;transform:scale(1.04)} 100%{opacity:0;transform:scale(1.18)} }
+  .stage-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+    display: flex; align-items: center; gap: 10px; padding: 26px 14px 12px;
+    background: linear-gradient(180deg, transparent, rgba(2,6,16,.88));
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity .25s, transform .25s;
+  }
+  .stage-bar.show { opacity: 1; transform: none; pointer-events: auto; }
+  .stage-bar button {
+    flex: none; width: 44px; height: 44px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.22); background: rgba(10,20,40,.72);
+    color: #fff; font-size: 1rem; display: grid; place-items: center; cursor: pointer;
+  }
+  .stage-bar button:hover { background: var(--coral); }
+  .stage-bar #sbPlay { background: linear-gradient(145deg, var(--coral), #e14b3f); border-color: transparent; font-size: 1.05rem; }
+  .stage-bar input[type=range] { flex: 1; min-width: 60px; accent-color: var(--yellow); height: 32px; cursor: pointer; }
+  .stage-bar .sb-time { flex: none; color: #eef4ff; font-size: .82rem; font-weight: 750; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000; }
+  .stage-bar input.sb-vol { flex: none; width: 84px; }
+  .stage-bar button.sb-ad { width: auto; border-radius: 999px; padding: 0 14px; font-size: .8rem; font-weight: 800; white-space: nowrap; }
+  .player-frame.admode .stage-tap { pointer-events: none; cursor: default; }
+  .player-frame.admode .stage-bar, .player-frame.admode .stage-icon { opacity: 0 !important; pointer-events: none !important; }
+  .ad-hint {
+    position: absolute; left: 50%; top: 42%; transform: translate(-50%,-50%); z-index: 5;
+    display: none; max-width: min(92%, 780px); background: rgba(4,8,18,.9); color: #eef4ff;
+    border: 1.5px solid rgba(147,197,253,.65); border-radius: 24px; line-height: 1.4;
+    padding: 13px 24px; font-size: 1rem; font-weight: 800; text-align: center;
+    backdrop-filter: blur(8px); box-shadow: 0 14px 44px rgba(0,0,0,.55), 0 0 0 6px rgba(37,99,235,.18);
+  }
+  .player-frame.admode .ad-hint { display: block; pointer-events: auto; cursor: pointer; animation: adPulse 1.6s ease-in-out infinite; }
+  @keyframes adPulse { 0%,100%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-50%) scale(1.035)} }
+  @media (max-width: 640px) {
+    .stage-bar button.sb-ad { padding: 0 10px; font-size: .72rem; }
+    .stage-bar .sb-vol { display: none; }
+    .stage-icon { width: 76px; height: 76px; margin: -38px 0 0 -38px; font-size: 1.7rem; }
+    .ad-hint { font-size: .88rem; max-width: 92%; padding: 11px 16px; }
+  }
   .player-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
   .autoplay-control {
     margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
