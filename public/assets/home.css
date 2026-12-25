@@ -324,25 +324,10 @@
   .stage-bar input[type=range] { flex: 1; min-width: 60px; accent-color: var(--yellow); height: 32px; cursor: pointer; }
   .stage-bar .sb-time { flex: none; color: #eef4ff; font-size: .82rem; font-weight: 750; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000; }
   .stage-bar input.sb-vol { flex: none; width: 84px; }
-  .stage-bar button.sb-ad { width: auto; border-radius: 999px; padding: 0 14px; font-size: .8rem; font-weight: 800; white-space: nowrap; }
-  .player-frame.admode .stage-tap { pointer-events: none; cursor: default; }
-  .player-frame.admode .stage-bar, .player-frame.admode .stage-icon { opacity: 0 !important; pointer-events: none !important; }
-  .ad-hint {
-    position: absolute; left: 50%; top: 42%; transform: translate(-50%,-50%); z-index: 5;
-    display: none; max-width: min(92%, 780px); background: rgba(4,8,18,.9); color: #eef4ff;
-    border: 1.5px solid rgba(147,197,253,.65); border-radius: 24px; line-height: 1.4;
-    padding: 13px 24px; font-size: 1rem; font-weight: 800; text-align: center;
-    backdrop-filter: blur(8px); box-shadow: 0 14px 44px rgba(0,0,0,.55), 0 0 0 6px rgba(37,99,235,.18);
-  }
-  .player-frame.admode .ad-hint { display: block; pointer-events: auto; cursor: pointer; animation: adPulse 1.6s ease-in-out infinite; }
-  @keyframes adPulse { 0%,100%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-50%) scale(1.035)} }
   @media (max-width: 640px) {
-    .stage-bar button.sb-ad { padding: 0 10px; font-size: .72rem; }
-    .stage-bar .sb-vol { display: none; }
+      .stage-bar .sb-vol { display: none; }
     .stage-icon { width: 76px; height: 76px; margin: -38px 0 0 -38px; font-size: 1.7rem; }
-    .ad-hint { font-size: .88rem; max-width: 92%; padding: 11px 16px; }
-  }
-  .player-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+    .player-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
   .autoplay-control {
     margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
     color: var(--muted); font-size: 13px; font-weight: 800; cursor: pointer;

@@ -21,9 +21,7 @@ const sbNext = document.getElementById('sbNext');
 const sbSeek = document.getElementById('sbSeek');
 const sbTime = document.getElementById('sbTime');
 const sbVol = document.getElementById('sbVol');
-const sbAd = document.getElementById('sbAd');
 const sbFull = document.getElementById('sbFull');
-const adHint = document.getElementById('adHint');
 const nextListEl = document.getElementById('nextList');
 const nextBtn = document.getElementById('nextBtn');
 const autoplayToggle = document.getElementById('autoplayToggle');
@@ -59,13 +57,6 @@ let isPlaying = false;
 let stageBarTimer = null;
 let stageClickTimer = null;
 let sbScrubbing = false;
-let adMode = false;
-let adManual = false;
-let adStreak = 0;
-let observedDur = 0;
-let lastVideoT = 0;
-let lastSeekAt = 0;
-let prevVideoId = '';
 let playerVolume = Math.min(100, Math.max(0, Number(localStorage.getItem('yt_volume') ?? 90) || 90));
 function loadJSON(key, fallback) {
   try {
@@ -727,7 +718,6 @@ async function attachYouTubePlayer(videoId) {
         onStateChange: event => {
           if (event.data === YT.PlayerState.ENDED) {
             isPlaying = false;
-            exitAdMode();
             captureProgress(true);
             render();
             showNextAfterEnded();
@@ -758,11 +748,6 @@ function fmtTime(seconds) {
   const s = seconds % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
     : `${m}:${String(s).padStart(2, '0')}`;
-}
-function parseDurationText(text) {
-  const parts = String(text || '').split(':').map(Number);
-  if (!parts.length || parts.some(Number.isNaN)) return 0;
-  return parts.reduce((total, part) => total * 60 + part, 0);
 }
 function syncStagePlayer() {
   if (!currentVideo) { stageIcon.classList.remove('show', 'flash'); stageBar.classList.remove('show'); return; }
@@ -795,79 +780,19 @@ function togglePlay() {
   } catch {}
   showStageBar();
 }
-function enterAdMode(manual = false) {
-  if (adMode && !manual) return;
-  adMode = true;
-  adManual = Boolean(manual);
-  playerFrame.classList.add('admode');
-  try { ytPlayer?.mute(); ytPlayer?.setVolume(0); } catch {}
-}
-function exitAdMode() {
-  if (!adMode) return;
-  adMode = false;
-  adManual = false;
-  adStreak = 0;
-  playerFrame.classList.remove('admode');
-  try { ytPlayer?.unMute(); ytPlayer?.setVolume(playerVolume); } catch {}
-  syncStagePlayer();
-  showStageBar();
-}
 function playerTick() {
   if (!currentVideo || !ytPlayer?.getCurrentTime) return;
   captureProgress(false);
   try {
-    const vdata = ytPlayer.getVideoData?.() || {};
-    const vid = vdata.video_id;
     const d0 = Number(ytPlayer.getDuration?.()) || 0;
     const t0 = Number(ytPlayer.getCurrentTime()) || 0;
-    const expected = parseDurationText(currentVideo.duration)
-      || historyEntry(currentVideo.videoId)?.durationSeconds || 0;
-    const durKnown = observedDur || expected;
-    let adSignal = false;
-    if (vid && vid !== currentVideo.videoId && vid !== prevVideoId) adSignal = true;
-    else if (d0 > 0 && durKnown > 60 && Math.abs(d0 - durKnown) > 20
-      && Math.abs(d0 - durKnown) / durKnown > 0.18) adSignal = true;
-    else if (lastVideoT > 40 && t0 < lastVideoT - 25 && Date.now() - lastSeekAt > 4000
-      && d0 > 0 && durKnown > 60 && Math.abs(d0 - durKnown) > 10) adSignal = true;
-    else if (vdata.title && currentVideo.title) {
-      const tok = x => new Set(String(x).toLowerCase().replace(/[^a-z0-9 ]/g, ' ')
-        .split(/\s+/).filter(w => w.length >= 3));
-      const a = tok(vdata.title);
-      const b = tok(currentVideo.title);
-      if (a.size >= 2 && b.size >= 2) {
-        let hit = 0;
-        a.forEach(w => { if (b.has(w)) hit += 1; });
-        if (hit / Math.min(a.size, b.size) < 0.3) adSignal = true;
-      }
-    }
-    if (adSignal) {
-      adStreak += 1;
-      if (adStreak >= 2 && !adMode) enterAdMode(false);
-    } else {
-      adStreak = 0;
-      if (adMode && !adManual) {
-        const back = (!durKnown || Math.abs(d0 - durKnown) <= 20)
-          && (!vid || vid === currentVideo.videoId);
-        if (back) exitAdMode();
-      }
-      if (!adMode && d0 > 0) {
-        if (!expected || Math.abs(d0 - expected) <= 20) observedDur = d0;
-        lastVideoT = t0;
-      }
-    }
-    if (adMode) {
-      const left = d0 - t0;
-      adHint.innerHTML = '🔇 Iklan dibisukan'
-        + (left > 0 && durKnown && d0 < durKnown ? ` · sisa ±${Math.ceil(left)} dtk` : '')
-        + ' — klik <b>Lewati Iklan</b> di kanan bawah video · klik pill ini sesudah iklan selesai';
-    }
     if (!sbScrubbing && d0 > 0) sbSeek.value = String(Math.round(t0 / d0 * 1000));
     if (!sbScrubbing) sbTime.textContent = `${fmtTime(t0)} / ${fmtTime(d0)}`;
     if (document.activeElement !== sbVol) sbVol.value = String(playerVolume);
   } catch {}
 }
 stageTap.addEventListener('click', () => {
-  if (!currentVideo || adMode) return;
+  if (!currentVideo) return;
   clearTimeout(stageClickTimer);
   stageClickTimer = setTimeout(() => { togglePlay(); showStageBar(); }, 210);
 });
@@ -880,8 +805,6 @@ playerFrame.addEventListener('mousemove', () => showStageBar());
 playerFrame.addEventListener('touchstart', () => showStageBar(), { passive: true });
 sbPlay.addEventListener('click', togglePlay);
 sbNext.addEventListener('click', () => { if (nextQueue.length) openPlayer(nextQueue[0]); });
-sbAd.addEventListener('click', () => enterAdMode(true));
-adHint.addEventListener('click', exitAdMode);
 sbFull.addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else playerFrame.requestFullscreen?.().catch(() => {});
@@ -893,7 +816,6 @@ sbSeek.addEventListener('input', () => {
 });
 sbSeek.addEventListener('change', () => {
   sbScrubbing = false;
-  lastSeekAt = Date.now();
   const d = Number(ytPlayer?.getDuration?.()) || 0;
   if (d) try { ytPlayer.seekTo(d * sbSeek.value / 1000, true); } catch {}
   showStageBar();
@@ -902,7 +824,7 @@ sbVol.value = String(playerVolume);
 sbVol.addEventListener('input', () => {
   playerVolume = Number(sbVol.value) || 0;
   localStorage.setItem('yt_volume', String(playerVolume));
-  if (!adMode) try { ytPlayer?.setVolume(playerVolume); } catch {}
+  try { ytPlayer?.setVolume(playerVolume); } catch {}
   showStageBar();
 });
 function openPlayer(video, options = {}) {
@@ -910,15 +832,8 @@ function openPlayer(video, options = {}) {
   if (!modalOverlay.classList.contains('open')) lastFocusedElement = document.activeElement;
   captureProgress(false);
   stopProgressTracking();
-  prevVideoId = currentVideo?.videoId || '';
   currentVideo = video;
   isPlaying = true;
-  adMode = false;
-  adManual = false;
-  adStreak = 0;
-  observedDur = 0;
-  lastVideoT = 0;
-  playerFrame.classList.remove('admode');
   sbSeek.value = '0';
   sbTime.textContent = '0:00 / 0:00';
   nextQueue = buildNextQueue(video);
@@ -965,13 +880,11 @@ function closePlayer() {
   modalOverlay.classList.remove('open');
   modalOverlay.hidden = true;
   playerMount.innerHTML = '';
-  playerFrame.classList.remove('admode');
   stageBar.classList.remove('show');
   stageIcon.classList.remove('show', 'flash');
   ytPlayer = null;
   currentVideo = null;
   isPlaying = false;
-  adMode = false;
   document.body.style.overflow = '';
   render();
   if (pendingRefresh) {
